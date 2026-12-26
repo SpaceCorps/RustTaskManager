@@ -4,18 +4,23 @@
 
 A native task manager for Windows, macOS and Linux. It shows what your computer does now, and what was running at any moment in the last hour. One desktop app, one command line tool, no web view, no telemetry.
 
-![The process list, with the timeline above it](docs/processes.png)
+![The process list, with columns shaded by use](docs/processes.png)
+
+![The performance page, with a chart for each logical processor](docs/performance.png)
 
 ## Features
 
-- **Processes** as apps, as a list or as a tree, with CPU, memory, disk reads and writes, threads, user and command line.
-- **Go back in time.** Click a moment on the timeline to see the busiest and largest processes at that moment.
-- **Performance** of every logical CPU, memory, swap, disks, network adapters and free space.
+- **Processes** grouped by app or as a tree, with icons, status, CPU, memory, disk use and command line. The shade of a cell shows what is busy.
+- **Performance** pages with a chart for the CPU, every logical processor, memory, each disk and each network adapter.
+- **History.** Click a moment in the last hour to see the busiest and largest processes at that moment.
 - **Ports.** See which process has a port open, and jump to it.
+- **Users and Details.** What each user runs, and a flat list with PID, status, reads, writes and threads.
 - **Control.** End, suspend, resume or reprioritize a process, an app or a whole branch of the tree. Processes that the system needs are protected.
+- **Run new task**, on Windows also as administrator.
+- **Light and dark**, following the system.
 - **Command line.** `rtm` has the same data as a live view, as tables and as JSON.
 
-Not there yet: GPU use, startup programs, services and temperatures.
+Not there yet: GPU use, network use of each process, startup programs, services and temperatures.
 
 ## Command line
 
@@ -68,6 +73,7 @@ $ cargo test --workspace
 | `rtm-linux`, `rtm-windows`, `rtm-macos` | Read and control processes on one system |
 | `rtm-platform` | Picks one of those three, and protects vital processes |
 | `rtm-engine` | Turns counters into rates, keeps the history, runs in the background |
+| `rtm-icons` | Finds the icon of a program |
 | `rtm-view` | Sorting, filtering, trees and number formats, without a UI toolkit |
 | `rtm-gui` | The desktop app, `rust-task-manager` |
 | `rtm-cli` | The command line tool, `rtm` |

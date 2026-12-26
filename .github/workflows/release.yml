@@ -3,6 +3,8 @@ name: Release
 # Builds everything that people can download, publishes it, and sends it to
 # winget, Homebrew and the Microsoft Store. It starts with the button "Run
 # workflow" on GitHub, and when a push to main has a new version in Cargo.toml.
+# macOS can wait hours for a computer at GitHub or for Apple, so its files follow
+# in the same release when they are ready.
 on:
   workflow_dispatch:
     inputs:
@@ -17,7 +19,7 @@ on:
 permissions:
   contents: read
 
-concurrency: release
+concurrency: release-${{ github.sha }}
 
 jobs:
   version:
@@ -30,6 +32,8 @@ jobs:
       commit: ${{ steps.version.outputs.commit }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
       - id: version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -112,6 +116,8 @@ jobs:
     needs: version
     if: needs.version.outputs.tag
     runs-on: macos-26
+    outputs:
+      checked: ${{ steps.build.outputs.checked }}
     env:
       APPLE_CERTIFICATES: ${{ secrets.APPLE_CERTIFICATES }}
       APPLE_CERTIFICATES_PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
@@ -126,7 +132,8 @@ jobs:
       # Without the secrets the app is not signed, and macOS warns about it.
       - if: env.APPLE_CERTIFICATES != ''
         run: packaging/macos/certificates.sh >> "$GITHUB_ENV"
-      - run: packaging/macos/build.sh dist
+      - id: build
+        run: packaging/macos/build.sh dist
       - name: Install the package
         run: |
           sudo installer -pkg dist/RustTaskManager-macos.pkg -target /
@@ -140,7 +147,7 @@ jobs:
           path: dist/*
 
   publish:
-    needs: [version, linux, windows, macos]
+    needs: [version, linux, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -148,7 +155,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.version.outputs.tag }}
       COMMIT: ${{ needs.version.outputs.commit }}
-      MACOS_SIGNED: ${{ secrets.APPLE_CERTIFICATES != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -156,13 +162,14 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
+          pattern: "{ubuntu,windows,msix}-*"
           merge-multiple: true
       # Partner Center takes a ZIP file with this name for more than one CPU.
       - run: |
           mkdir store && mv dist/*.msix store
           (cd store && zip -0 ../dist/RustTaskManager-store.msixupload *.msix)
       - run: packaging/manifests.sh "$GITHUB_REPOSITORY" dist manifests
-      - run: tar -czf dist/package-manifests.tar.gz -C manifests .
+      - run: tar -czf dist/winget-manifests.tar.gz -C manifests .
       - run: (cd dist && sha256sum * > SHA256SUMS)
       # The files are uploaded to a draft first, so nobody sees half a release.
       - run: |
@@ -173,9 +180,40 @@ jobs:
           elif [ "$draft" = true ]; then
             gh release delete "$TAG" --yes
           fi
-          packaging/notes.sh > notes.md
+          MACOS=later packaging/notes.sh > notes.md
           gh release create "$TAG" --target "$COMMIT" --title "RustTaskManager ${TAG#v}" \
             --notes-file notes.md --generate-notes --latest dist/*
+
+  publish-macos:
+    needs: [version, publish, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+      MACOS_CHECKED: ${{ needs.macos.outputs.checked }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.commit }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos
+          path: dist
+      - run: packaging/manifests.sh "$GITHUB_REPOSITORY" dist manifests
+      - run: cp manifests/homebrew/Casks/*.rb dist/
+      - name: Add the files, their checksums and the line in the notes
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS
+          (cd dist && sha256sum *) >> SHA256SUMS
+          sort -u -k 2 SHA256SUMS > dist/SHA256SUMS
+          gh release view "$TAG" --json body --jq .body > old.md
+          test "$MACOS_CHECKED" != true || export MACOS=checked
+          packaging/notes.sh | grep '^- \*\*macOS' > line.md
+          sed -e '/^- \*\*macOS/{r line.md' -e 'd}' old.md > notes.md
+          gh release upload "$TAG" --clobber dist/*
+          gh release edit "$TAG" --notes-file notes.md
 
   # A release that a workflow publishes starts no other workflow, so call it.
   packages:
@@ -185,4 +223,15 @@ jobs:
     uses: ./.github/workflows/packages.yml
     with:
       tag: ${{ needs.version.outputs.tag }}
+      system: windows
+    secrets: inherit
+
+  packages-macos:
+    needs: [version, publish-macos]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      system: macos
     secrets: inherit

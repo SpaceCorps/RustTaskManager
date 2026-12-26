@@ -42,12 +42,29 @@ sign=(codesign --force --options runtime --sign "$identity")
 "${sign[@]}" "$app"
 codesign --verify --strict --verbose=2 "$app"
 
+# Apple checks a file in minutes, or in days for a new account. So this waits
+# only a while. The files are the same afterwards: once Apple accepts them, Macs
+# find that out online, and `stapler` only saves them the question.
+notary() {
+  local command=$1; shift
+  xcrun notarytool "$command" "$@" --keychain-profile "$NOTARY_PROFILE" \
+    ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"}
+}
+checked=true
 notarize() {
-  if [ -n "${NOTARY_PROFILE:-}" ]; then
-    xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" \
-      ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} --wait
-    xcrun stapler staple "$1"
-  fi
+  local id status
+  id=$(notary submit "$1" --output-format json | plutil -extract id raw -o - -)
+  echo "Apple checks ${1##*/} as $id"
+  notary wait "$id" --timeout 15m || true
+  status=$(notary info "$id" --output-format json | plutil -extract status raw -o - -)
+  echo "status: $status"
+  case $status in
+    Accepted) xcrun stapler staple "$1" ;;
+    "In Progress")
+      checked=false
+      echo "::warning title=macOS::Apple still checks ${1##*/} ($id)." ;;
+    *) notary log "$id"; exit 1 ;;
+  esac
 }
 
 mkdir "$work/dmg"
@@ -56,7 +73,7 @@ ln -s /Applications "$work/dmg/Applications"
 dmg="$out/$name-macos.dmg"
 hdiutil create -volname "$name" -srcfolder "$work/dmg" -format UDZO -ov "$dmg"
 [ "$identity" = - ] || codesign --sign "$identity" --timestamp "$dmg"
-notarize "$dmg"
+[ -z "${NOTARY_PROFILE:-}" ] || notarize "$dmg"
 
 # The package also puts `rtm` on the PATH. The app must stay in /Applications,
 # because the link points there.
@@ -70,4 +87,7 @@ pkg="$out/$name-macos.pkg"
 product=(productbuild --package "$work/part.pkg")
 [ -z "${INSTALLER_IDENTITY:-}" ] || product+=(--sign "$INSTALLER_IDENTITY" --timestamp)
 "${product[@]}" "$pkg"
-[ -z "${INSTALLER_IDENTITY:-}" ] || notarize "$pkg"
+[ -z "${NOTARY_PROFILE:-}" ] || notarize "$pkg"
+
+[ -n "${NOTARY_PROFILE:-}" ] || checked=false
+echo "checked=$checked" >> "${GITHUB_OUTPUT:-/dev/null}"

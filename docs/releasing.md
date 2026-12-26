@@ -7,7 +7,11 @@ Open [Actions > Release](https://github.com/SpaceCorps/RustTaskManager/actions/w
 3. publishes the release, so the download links in the README work at once,
 4. sends it to winget, Homebrew and the Microsoft Store.
 
-It also starts when a push to `main` has a new `version` in `Cargo.toml`. If a build fails, nothing is published.
+It also starts when a push to `main` has a new `version` in `Cargo.toml`. If the build for Windows or Linux fails, nothing is published.
+
+The macOS files follow in the same release, because a Mac at GitHub can take an hour to get, and Apple can take days to check the first app of a new account. The build waits 15 minutes for Apple per file. After that it publishes the signed files as they are, and Macs trust them as soon as Apple is done.
+
+If only macOS failed, open the run and select **Re-run failed jobs**.
 
 | System | Files |
 |---|---|
@@ -15,7 +19,8 @@ It also starts when a push to `main` has a new `version` in `Cargo.toml`. If a b
 | macOS, Apple silicon and Intel | `….dmg` and `….pkg` |
 | Linux x64 and Arm64 | `….deb` and `….tar.gz` |
 | Microsoft Store | `RustTaskManager-store.msixupload` |
-| winget and Homebrew | `package-manifests.tar.gz` |
+| winget | `winget-manifests.tar.gz` |
+| Homebrew | `rust-task-manager.rb` |
 
 A channel whose secrets are missing is skipped. To send a release again, or after a secret was added, run [Actions > Packages](https://github.com/SpaceCorps/RustTaskManager/actions/workflows/packages.yml) with its tag.
 

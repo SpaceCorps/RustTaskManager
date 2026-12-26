@@ -9,6 +9,10 @@ on:
       tag:
         type: string
         required: true
+      system:
+        description: windows or macos
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       tag:
@@ -18,7 +22,7 @@ on:
 permissions:
   contents: read
 
-concurrency: packages
+concurrency: packages-${{ inputs.system }}
 
 env:
   GH_TOKEN: ${{ github.token }}
@@ -27,6 +31,7 @@ env:
 
 jobs:
   winget:
+    if: inputs.system != 'macos'
     runs-on: windows-2025
     env:
       WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
@@ -38,8 +43,8 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $true
-          gh release download $env:TAG --pattern package-manifests.tar.gz
-          tar -xzf package-manifests.tar.gz
+          gh release download $env:TAG --pattern winget-manifests.tar.gz
+          tar -xzf winget-manifests.tar.gz
           $folder = (Get-ChildItem winget/manifests/s/SpaceCorps/RustTaskManager -Directory).FullName
           winget validate $folder
           Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
@@ -48,6 +53,7 @@ jobs:
   # This repository is a tap by itself. With PACKAGES_TOKEN the app also goes to
   # the repository homebrew-tap, which has a shorter command.
   homebrew:
+    if: inputs.system != 'windows'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -59,8 +65,7 @@ jobs:
         with:
           ref: main
       - run: |
-          gh release download "$TAG" --pattern package-manifests.tar.gz --dir "$RUNNER_TEMP"
-          tar -xzf "$RUNNER_TEMP/package-manifests.tar.gz" -C "$RUNNER_TEMP"
+          gh release download "$TAG" --pattern "*.rb" --dir "$RUNNER_TEMP/homebrew/Casks"
           packaging/tap.sh "$RUNNER_TEMP/homebrew" . "RustTaskManager ${TAG#v} for Homebrew"
       - if: env.TAP_TOKEN == ''
         run: echo "::notice title=homebrew-tap::Skipped, because the secret PACKAGES_TOKEN is missing."
@@ -77,6 +82,7 @@ jobs:
           packaging/tap.sh "$RUNNER_TEMP/homebrew" "$RUNNER_TEMP/tap" "RustTaskManager ${TAG#v}"
 
   store:
+    if: inputs.system != 'macos'
     runs-on: windows-2025
     env:
       STORE_PRODUCT: ${{ vars.STORE_PRODUCT }}

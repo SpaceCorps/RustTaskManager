@@ -1,0 +1,93 @@
+name: Packages
+
+# Sends a published release to winget, Homebrew and the Microsoft Store. A part
+# without its secrets is skipped. docs/releasing.md says how to get them.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: A published release, such as v0.1.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: packages
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  winget:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: windows-2025
+    env:
+      WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+    steps:
+      - if: env.WINGET_CREATE_GITHUB_TOKEN == ''
+        run: echo "::notice title=winget::Skipped, because the secret PACKAGES_TOKEN is missing."
+      - if: env.WINGET_CREATE_GITHUB_TOKEN != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          gh release download $env:TAG --pattern package-manifests.tar.gz
+          tar -xzf package-manifests.tar.gz
+          $folder = (Get-ChildItem winget/manifests/s/SpaceCorps/RustTaskManager -Directory).FullName
+          winget validate $folder
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          ./wingetcreate.exe submit --no-open --prtitle "SpaceCorps.RustTaskManager $($env:TAG.TrimStart('v'))" $folder
+
+  homebrew:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    env:
+      TAP: ${{ github.repository_owner }}/homebrew-tap
+      TAP_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+    steps:
+      - if: env.TAP_TOKEN == ''
+        run: echo "::notice title=Homebrew::Skipped, because the secret PACKAGES_TOKEN is missing."
+      - if: env.TAP_TOKEN != ''
+        run: |
+          gh release download "$TAG" --pattern package-manifests.tar.gz
+          tar -xzf package-manifests.tar.gz
+          export GH_TOKEN="$TAP_TOKEN"
+          gh auth setup-git
+          git clone "https://github.com/$TAP" tap
+          mkdir -p tap/Casks
+          cp homebrew/Casks/* tap/Casks/
+          cd tap
+          git add --all
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --message "RustTaskManager ${TAG#v}"
+          git push origin HEAD
+
+  store:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: windows-2025
+    env:
+      STORE_PRODUCT: ${{ vars.STORE_PRODUCT }}
+      STORE_TENANT: ${{ secrets.STORE_TENANT }}
+      STORE_SELLER: ${{ secrets.STORE_SELLER }}
+      STORE_CLIENT: ${{ secrets.STORE_CLIENT }}
+      STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+    steps:
+      - if: env.STORE_CLIENT_SECRET == ''
+        run: echo "::notice title=Microsoft Store::Skipped, because the secrets of Partner Center are missing."
+      - if: env.STORE_CLIENT_SECRET != ''
+        uses: microsoft/microsoft-store-apppublisher@v1.1
+      - if: env.STORE_CLIENT_SECRET != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          gh release download $env:TAG --pattern RustTaskManager-store.msixupload
+          msstore reconfigure --tenantId $env:STORE_TENANT --sellerId $env:STORE_SELLER `
+            --clientId $env:STORE_CLIENT --clientSecret $env:STORE_CLIENT_SECRET
+          msstore publish . --inputFile "$pwd\RustTaskManager-store.msixupload" --appId $env:STORE_PRODUCT

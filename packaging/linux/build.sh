@@ -16,7 +16,7 @@ install -Dm755 -t "$work/usr/bin" target/release/rust-task-manager target/releas
 install -Dm644 -t "$work/usr/share/applications" packaging/linux/rust-task-manager.desktop
 install -Dm644 assets/icon.png "$work/usr/share/icons/hicolor/512x512/apps/rust-task-manager.png"
 install -Dm644 LICENSE "$work/usr/share/doc/rust-task-manager/copyright"
-tar -C "$work" --owner=0 --group=0 -czf "$out/RustTaskManager-$version-linux-$arch.tar.gz" usr
+tar -C "$work" --owner=0 --group=0 -czf "$out/RustTaskManager-linux-$arch.tar.gz" usr
 
 mkdir "$work/DEBIAN"
 cat > "$work/DEBIAN/control" <<EOF
@@ -30,4 +30,4 @@ Depends: libc6, libgl1, libxkbcommon0
 Recommends: libxkbcommon-x11-0, libwayland-client0
 Description: Task manager with history, ports and a process tree
 EOF
-dpkg-deb --root-owner-group --build "$work" "$out/RustTaskManager-$version-linux-$arch.deb"
+dpkg-deb --root-owner-group --build "$work" "$out/RustTaskManager-linux-$arch.deb"

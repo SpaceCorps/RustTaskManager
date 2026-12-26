@@ -2,6 +2,8 @@
 # Writes the winget manifests and the Homebrew cask for a release.
 #
 #   packaging/manifests.sh <owner/repository> <folder with the installers> <output folder>
+#
+# MACOS_SIGNED=true leaves out the warning about an app without a signature.
 set -euo pipefail
 
 repository=$1 files=$2 out=$3
@@ -24,8 +26,8 @@ ManifestType: version
 ManifestVersion: $schema
 EOF
 
-x64=RustTaskManager-$version-windows-x64-setup.exe
-arm64=RustTaskManager-$version-windows-arm64-setup.exe
+x64=RustTaskManager-windows-x64-setup.exe
+arm64=RustTaskManager-windows-arm64-setup.exe
 cat > "$winget/$id.installer.yaml" <<EOF
 # yaml-language-server: \$schema=https://aka.ms/winget-manifest.installer.$schema.schema.json
 PackageIdentifier: $id
@@ -69,17 +71,30 @@ ManifestType: defaultLocale
 ManifestVersion: $schema
 EOF
 
+# macOS blocks the first start of an app that Apple has not checked.
+caveats=
+if [ "${MACOS_SIGNED:-false}" != true ]; then
+  caveats='
+  caveats <<~TEXT
+    RustTaskManager is not notarized by Apple yet. If macOS blocks it, allow it in
+    System Settings > Privacy & Security.
+  TEXT
+'
+fi
+
 cat > "$out/homebrew/Casks/rust-task-manager.rb" <<EOF
 cask "rust-task-manager" do
   version "$version"
-  sha256 "$(hash "RustTaskManager-$version-macos.dmg")"
+  sha256 "$(hash "RustTaskManager-macos.dmg")"
 
-  url "https://github.com/$repository/releases/download/v#{version}/RustTaskManager-#{version}-macos.dmg"
+  url "https://github.com/$repository/releases/download/v#{version}/RustTaskManager-macos.dmg"
   name "RustTaskManager"
   desc "Task manager with history, ports and a process tree"
   homepage "https://github.com/$repository"
 
   app "RustTaskManager.app"
   binary "#{appdir}/RustTaskManager.app/Contents/MacOS/rtm"
-end
+
+  zap trash: "~/Library/Application Support/RustTaskManager"
+${caveats}end
 EOF

@@ -8,6 +8,7 @@
 #   APP_IDENTITY        "Developer ID Application: Name (TEAM)"
 #   INSTALLER_IDENTITY  "Developer ID Installer: Name (TEAM)"
 #   NOTARY_PROFILE      a profile saved with `xcrun notarytool store-credentials`
+#   NOTARY_KEYCHAIN     the keychain with that profile, if it is not the usual one
 set -euo pipefail
 
 out=$(mkdir -p "$1" && cd "$1" && pwd)
@@ -43,7 +44,8 @@ codesign --verify --strict --verbose=2 "$app"
 
 notarize() {
   if [ -n "${NOTARY_PROFILE:-}" ]; then
-    xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" \
+      ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} --wait
     xcrun stapler staple "$1"
   fi
 }
@@ -51,7 +53,7 @@ notarize() {
 mkdir "$work/dmg"
 cp -R "$app" "$work/dmg/"
 ln -s /Applications "$work/dmg/Applications"
-dmg="$out/$name-$version-macos.dmg"
+dmg="$out/$name-macos.dmg"
 hdiutil create -volname "$name" -srcfolder "$work/dmg" -format UDZO -ov "$dmg"
 [ "$identity" = - ] || codesign --sign "$identity" --timestamp "$dmg"
 notarize "$dmg"
@@ -64,7 +66,7 @@ plutil -replace 0.BundleIsRelocatable -bool NO "$work/parts.plist"
 pkgbuild --root "$work/root" --component-plist "$work/parts.plist" \
   --identifier com.spacecorpstechnology.rust-task-manager --version "$version" \
   --install-location / "$work/part.pkg"
-pkg="$out/$name-$version-macos.pkg"
+pkg="$out/$name-macos.pkg"
 product=(productbuild --package "$work/part.pkg")
 [ -z "${INSTALLER_IDENTITY:-}" ] || product+=(--sign "$INSTALLER_IDENTITY" --timestamp)
 "${product[@]}" "$pkg"

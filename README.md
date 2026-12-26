@@ -22,6 +22,16 @@ A native task manager for Windows, macOS and Linux. It shows what your computer 
 
 Not there yet: GPU use, network use of each process, startup programs, services and temperatures.
 
+## Download
+
+| System | One click |
+|---|---|
+| Windows | [Setup for Intel and AMD](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-windows-x64-setup.exe) · [Setup for Arm](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-windows-arm64-setup.exe) |
+| macOS | [Disk image](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-macos.dmg) · [Installer](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-macos.pkg), both for Apple silicon and Intel |
+| Linux | [DEB for x64](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-amd64.deb) · [DEB for Arm](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-arm64.deb) · [TAR x64](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-amd64.tar.gz) · [TAR Arm](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-arm64.tar.gz) |
+
+winget, Homebrew and the Microsoft Store will follow. Every file is built by [GitHub Actions](.github/workflows/release.yml) from this source, and `SHA256SUMS` in each [release](https://github.com/SpaceCorps/RustTaskManager/releases) has the checksums.
+
 ## Command line
 
 ```console
@@ -62,7 +72,7 @@ $ cargo run --release -p rtm-cli
 $ cargo test --workspace
 ```
 
-[docs/releasing.md](docs/releasing.md) covers the installers: winget for Windows, DMG, PKG and Homebrew for macOS, and DEB for Linux.
+[docs/releasing.md](docs/releasing.md) covers releases, and how they get to winget, Homebrew and the Microsoft Store.
 
 ## Crates
 

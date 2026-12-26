@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RustTaskManager
+Comment=See and control what runs on this computer
+Exec=rust-task-manager
+Icon=rust-task-manager
+Categories=System;Monitor;
+Keywords=process;cpu;memory;kill;ports;
+StartupWMClass=rust-task-manager

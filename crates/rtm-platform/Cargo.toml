@@ -1,0 +1,24 @@
+[package]
+name = "rtm-platform"
+description = "Picks the backend for the target operating system"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rtm-model.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rtm-linux.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rtm-macos.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rtm-windows.workspace = true

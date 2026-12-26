@@ -1,0 +1,8 @@
+# The Windows programs run without the Visual C++ runtime installed.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-Ctarget-feature=+crt-static"]
+
+[alias]
+# Lets the compiler use every instruction of this computer, also outside of
+# rtm-simd. The result may not start on an older CPU, so don't distribute it.
+native = ["build", "--release", "--config", "build.rustflags=['-Ctarget-cpu=native']"]

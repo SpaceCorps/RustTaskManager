@@ -1,0 +1,19 @@
+[package]
+name = "rtm-macos"
+description = "macOS backend: libproc, Mach and IOKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rtm-model.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc.workspace = true
+rustc-hash.workspace = true

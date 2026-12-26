@@ -1,0 +1,87 @@
+# RustTaskManager: a cross-platform task manager in Rust
+
+<img src="assets/icon.svg" width="96" height="96" align="right" alt="">
+
+A native task manager for Windows, macOS and Linux. It shows what your computer does now, and what was running at any moment in the last hour. One desktop app, one command line tool, no web view, no telemetry.
+
+![The process list, with the timeline above it](docs/processes.png)
+
+## Features
+
+- **Processes** as apps, as a list or as a tree, with CPU, memory, disk reads and writes, threads, user and command line.
+- **Go back in time.** Click a moment on the timeline to see the busiest and largest processes at that moment.
+- **Performance** of every logical CPU, memory, swap, disks, network adapters and free space.
+- **Ports.** See which process has a port open, and jump to it.
+- **Control.** End, suspend, resume or reprioritize a process, an app or a whole branch of the tree. Processes that the system needs are protected.
+- **Command line.** `rtm` has the same data as a live view, as tables and as JSON.
+
+Not there yet: GPU use, startup programs, services and temperatures.
+
+## Command line
+
+```console
+$ rtm                          # live view
+$ rtm list firefox -s memory   # search and sort
+$ rtm ports 3000               # who uses port 3000?
+$ rtm kill 4242 --tree         # end a process and all of its children
+$ rtm status --json
+$ rtm bench                    # how fast is all this on my computer?
+```
+
+## Performance
+
+- One system call reads all processes on Windows. On Linux the `/proc` files stay open between samples. Names, command lines and users are read once per process.
+- Sampling has its own thread. The window draws only when there is new data or input, and not at all while it is minimized.
+- Only visible rows are laid out, and a chart is one draw call for its area.
+- Text search and chart scaling have AVX-512, AVX2, SSE2 and NEON versions. The program picks the best one when it starts, so the same download is fast on a new CPU and still runs on an old one.
+
+`rtm bench` on a 4-core cloud server with AVX-512:
+
+| Measurement | Time |
+|---|---|
+| Sample the whole system, 87 processes | 176 µs |
+| Search 1000 long command lines, scalar | 163 µs |
+| Same with SSE2 | 32 µs |
+| Same with AVX2 | 31 µs |
+| Same with AVX-512 | 11 µs |
+
+`cargo native` builds for exactly the CPU of your computer.
+
+## Build
+
+You need a current stable [Rust](https://rustup.rs).
+
+```console
+$ cargo run --release -p rtm-gui
+$ cargo run --release -p rtm-cli
+$ cargo test --workspace
+```
+
+[docs/releasing.md](docs/releasing.md) covers the installers: winget for Windows, DMG, PKG and Homebrew for macOS, and DEB for Linux.
+
+## Crates
+
+| Crate | What it does |
+|---|---|
+| `rtm-model` | Plain data types shared by every crate |
+| `rtm-simd` | Search and chart loops for each instruction set |
+| `rtm-linux`, `rtm-windows`, `rtm-macos` | Read and control processes on one system |
+| `rtm-platform` | Picks one of those three, and protects vital processes |
+| `rtm-engine` | Turns counters into rates, keeps the history, runs in the background |
+| `rtm-view` | Sorting, filtering, trees and number formats, without a UI toolkit |
+| `rtm-gui` | The desktop app, `rust-task-manager` |
+| `rtm-cli` | The command line tool, `rtm` |
+
+To support another system, implement `Backend` from `rtm-model` in a new crate and add it to `rtm-platform`.
+
+## What needs more rights
+
+- **Linux:** disk use and ports of other users' processes need root.
+- **macOS:** CPU, memory and disk use of other users' processes need root.
+- **Windows:** the user and command line of other users' processes need an administrator.
+
+The app shows a dash or an empty field for these. It never asks for more rights by itself.
+
+## License
+
+[MIT](LICENSE). Inspired by [RustWTM](https://github.com/RustWTM/RustWTM), and written from scratch.

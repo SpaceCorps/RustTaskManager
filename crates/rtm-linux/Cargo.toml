@@ -1,0 +1,17 @@
+[package]
+name = "rtm-linux"
+description = "Linux backend: /proc, /sys and pidfd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+rtm-model.workspace = true
+rustc-hash.workspace = true

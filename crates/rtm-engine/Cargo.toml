@@ -1,0 +1,17 @@
+[package]
+name = "rtm-engine"
+description = "Turns raw counters into rates and keeps the history"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rtm-model.workspace = true
+rtm-platform.workspace = true
+rustc-hash.workspace = true

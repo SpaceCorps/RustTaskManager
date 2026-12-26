@@ -90,4 +90,4 @@ The app shows a dash or an empty field for these. It never asks for more rights 
 
 ## License
 
-[MIT](LICENSE). Inspired by [RustWTM](https://github.com/RustWTM/RustWTM), and written from scratch.
+[MIT](LICENSE).

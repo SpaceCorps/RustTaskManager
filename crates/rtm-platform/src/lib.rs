@@ -11,6 +11,10 @@ use rtm_windows::{WindowsBackend as System, act as system_act};
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 compile_error!("RustTaskManager runs on Linux, macOS and Windows.");
 
+mod start;
+
+pub use start::start;
+
 use rtm_model::{Action, ActionError, Backend, Pid, ProcessKey};
 use std::io;
 

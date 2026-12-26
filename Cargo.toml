@@ -18,12 +18,14 @@ rtm-windows = { path = "crates/rtm-windows" }
 rtm-macos = { path = "crates/rtm-macos" }
 rtm-platform = { path = "crates/rtm-platform" }
 rtm-engine = { path = "crates/rtm-engine" }
+rtm-icons = { path = "crates/rtm-icons" }
 rtm-view = { path = "crates/rtm-view" }
 
 clap = { version = "4.6.10", features = ["derive"] }
 crossterm = "0.29.0"
 eframe = { version = "0.38.1", default-features = false }
 egui_extras = { version = "0.38.1", default-features = false }
+raw-window-handle = "0.6.2"
 libc = "0.2.192"
 rustc-hash = "2.1.5"
 serde_json = "1"

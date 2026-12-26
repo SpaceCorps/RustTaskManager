@@ -6,10 +6,11 @@ mod nt;
 mod process;
 mod sockets;
 mod system;
+mod version;
 
 pub use control::act;
 
-use rtm_model::{Backend, Connection, RawSnapshot, Volume};
+use rtm_model::{Backend, Connection, RawSnapshot, SystemInfo, Volume};
 use std::{
     io,
     os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
@@ -34,6 +35,10 @@ impl Backend for WindowsBackend {
     fn sample(&mut self, out: &mut RawSnapshot) -> io::Result<()> {
         self.system.sample(out)?;
         self.processes.sample(&mut out.processes)
+    }
+
+    fn info(&mut self) -> SystemInfo {
+        system::info()
     }
 
     fn volumes(&mut self) -> Vec<Volume> {

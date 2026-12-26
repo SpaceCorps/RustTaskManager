@@ -1,118 +1,160 @@
-//! Colors and text sizes.
+//! Colors and text sizes, after the Task Manager of Windows 11.
 
-use eframe::egui::{self, Color32, CornerRadius, FontId, Stroke, TextStyle, Theme, Ui, Visuals};
+use eframe::egui::{
+    self, Color32, CornerRadius, FontId, Rgba, Stroke, TextStyle, Theme, Ui, Visuals, lerp,
+};
 
 /// Each resource keeps its color on every page.
 pub struct Palette {
+    /// The frame around the pages.
+    pub frame: Color32,
+    /// The background of the pages.
+    pub page: Color32,
+    /// The lines between columns and parts of a page.
+    pub line: Color32,
+    /// Behind a button under the pointer, and behind the open page.
+    pub hover: Color32,
+    pub field: Color32,
+    pub accent: Color32,
     pub cpu: Color32,
     pub memory: Color32,
     pub disk: Color32,
     pub network: Color32,
     pub good: Color32,
     pub bad: Color32,
-    /// The background of a chart.
-    pub well: Color32,
+    /// The grid of a chart.
     pub grid: Color32,
+    /// Behind numbers, from idle to busy.
+    heat: [Color32; 3],
 }
 
 const DARK: Palette = Palette {
-    cpu: Color32::from_rgb(0xf0, 0xb0, 0x4c),
-    memory: Color32::from_rgb(0x6c, 0xb0, 0xf2),
-    disk: Color32::from_rgb(0x79, 0xc9, 0x8b),
-    network: Color32::from_rgb(0xd0, 0x94, 0xe0),
-    good: Color32::from_rgb(0x79, 0xc9, 0x8b),
-    bad: Color32::from_rgb(0xf0, 0x80, 0x76),
-    well: Color32::from_rgb(0x16, 0x1b, 0x20),
-    grid: Color32::from_rgb(0x2b, 0x33, 0x3b),
+    frame: Color32::from_rgb(0x20, 0x20, 0x20),
+    page: Color32::from_rgb(0x19, 0x19, 0x19),
+    line: Color32::from_rgb(0x33, 0x33, 0x33),
+    hover: Color32::from_rgb(0x2d, 0x2d, 0x2d),
+    field: Color32::from_rgb(0x2b, 0x2b, 0x2b),
+    accent: Color32::from_rgb(0x60, 0xcd, 0xff),
+    cpu: Color32::from_rgb(0x3f, 0xb2, 0xd0),
+    memory: Color32::from_rgb(0x5b, 0x97, 0xf0),
+    disk: Color32::from_rgb(0x86, 0xb8, 0x2e),
+    network: Color32::from_rgb(0xe2, 0x5a, 0x8c),
+    good: Color32::from_rgb(0x6c, 0xcb, 0x5f),
+    bad: Color32::from_rgb(0xff, 0x99, 0xa4),
+    grid: Color32::from_rgb(0x29, 0x2b, 0x2e),
+    heat: [
+        Color32::from_rgb(0x10, 0x24, 0x3e),
+        Color32::from_rgb(0x0b, 0x38, 0x7e),
+        Color32::from_rgb(0x17, 0x5a, 0xd0),
+    ],
 };
 
 const LIGHT: Palette = Palette {
-    cpu: Color32::from_rgb(0xa8, 0x66, 0x00),
-    memory: Color32::from_rgb(0x1c, 0x66, 0xb0),
-    disk: Color32::from_rgb(0x1f, 0x7a, 0x3c),
-    network: Color32::from_rgb(0x8a, 0x3a, 0xa6),
-    good: Color32::from_rgb(0x1f, 0x7a, 0x3c),
-    bad: Color32::from_rgb(0xb8, 0x32, 0x28),
-    well: Color32::from_rgb(0xff, 0xff, 0xff),
-    grid: Color32::from_rgb(0xdd, 0xe2, 0xe7),
+    frame: Color32::from_rgb(0xf0, 0xf2, 0xf5),
+    page: Color32::from_rgb(0xfc, 0xfc, 0xfc),
+    line: Color32::from_rgb(0xe2, 0xe2, 0xe2),
+    hover: Color32::from_rgb(0xe6, 0xe8, 0xeb),
+    field: Color32::WHITE,
+    accent: Color32::from_rgb(0x00, 0x5f, 0xb8),
+    cpu: Color32::from_rgb(0x11, 0x7d, 0x9b),
+    memory: Color32::from_rgb(0x2b, 0x66, 0xc4),
+    disk: Color32::from_rgb(0x4d, 0x80, 0x0c),
+    network: Color32::from_rgb(0xb8, 0x2f, 0x66),
+    good: Color32::from_rgb(0x0f, 0x7b, 0x0f),
+    bad: Color32::from_rgb(0xc4, 0x2b, 0x1c),
+    grid: Color32::from_rgb(0xe8, 0xeb, 0xee),
+    heat: [
+        Color32::from_rgb(0xe8, 0xf2, 0xfb),
+        Color32::from_rgb(0xb5, 0xd8, 0xf7),
+        Color32::from_rgb(0x6f, 0xb2, 0xec),
+    ],
 };
 
-pub fn palette(ui: &Ui) -> &'static Palette {
-    if ui.visuals().dark_mode {
-        &DARK
-    } else {
-        &LIGHT
+impl Palette {
+    /// The background for a number. `share` goes from 0 to 1.
+    pub fn heat(&self, share: f32) -> Color32 {
+        let share = share.clamp(0.0, 1.0) * 2.0;
+        let (from, to) = if share < 1.0 { (0, 1) } else { (1, 2) };
+        let color = |index: usize| Rgba::from(self.heat[index]);
+        lerp(color(from)..=color(to), share - from as f32).into()
     }
 }
 
+pub fn palette(ui: &Ui) -> &'static Palette {
+    of(ui.visuals().dark_mode)
+}
+
+pub fn of(dark: bool) -> &'static Palette {
+    if dark { &DARK } else { &LIGHT }
+}
+
 pub fn install(context: &egui::Context) {
-    context.set_visuals_of(Theme::Dark, dark());
-    context.set_visuals_of(Theme::Light, light());
+    context.set_visuals_of(Theme::Dark, visuals(&DARK, Visuals::dark()));
+    context.set_visuals_of(Theme::Light, visuals(&LIGHT, Visuals::light()));
     context.all_styles_mut(|style| {
         style.text_styles = [
             (TextStyle::Small, FontId::proportional(12.0)),
-            (TextStyle::Body, FontId::proportional(14.0)),
-            (TextStyle::Button, FontId::proportional(14.0)),
-            (TextStyle::Heading, FontId::proportional(20.0)),
+            (TextStyle::Body, FontId::proportional(13.5)),
+            (TextStyle::Button, FontId::proportional(13.5)),
+            (TextStyle::Heading, crate::fonts::strong(18.0)),
             (TextStyle::Monospace, FontId::monospace(13.0)),
         ]
         .into();
         style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        style.spacing.button_padding = egui::vec2(10.0, 4.0);
+        style.spacing.button_padding = egui::vec2(10.0, 5.0);
         // Text in the lists is there to click on, not to select.
         style.interaction.selectable_labels = false;
     });
 }
 
-fn dark() -> Visuals {
-    let mut visuals = Visuals::dark();
-    let text = Color32::from_rgb(0xe3, 0xe8, 0xec);
-    visuals.panel_fill = Color32::from_rgb(0x1f, 0x26, 0x2d);
-    visuals.window_fill = Color32::from_rgb(0x28, 0x30, 0x38);
-    visuals.extreme_bg_color = DARK.well;
-    visuals.faint_bg_color = Color32::from_rgb(0x23, 0x2b, 0x32);
-    visuals.weak_text_color = Some(Color32::from_rgb(0x9a, 0xa6, 0xb0));
-    visuals.selection.bg_fill = Color32::from_rgb(0x2f, 0x4d, 0x68);
-    visuals.selection.stroke = Stroke::new(1.0, Color32::WHITE);
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, DARK.grid);
-    shape(
-        &mut visuals,
-        text,
-        [
-            Color32::from_rgb(0x30, 0x3a, 0x43),
-            Color32::from_rgb(0x2a, 0x33, 0x3b),
-        ],
-    );
-    visuals
-}
-
-fn light() -> Visuals {
-    let mut visuals = Visuals::light();
-    let text = Color32::from_rgb(0x1d, 0x24, 0x2a);
-    visuals.panel_fill = Color32::from_rgb(0xf1, 0xf4, 0xf6);
-    visuals.window_fill = Color32::WHITE;
-    visuals.extreme_bg_color = LIGHT.well;
-    visuals.faint_bg_color = Color32::from_rgb(0xe9, 0xed, 0xf0);
-    visuals.weak_text_color = Some(Color32::from_rgb(0x55, 0x61, 0x6b));
-    visuals.selection.bg_fill = Color32::from_rgb(0xc4, 0xdd, 0xf3);
+fn visuals(palette: &Palette, mut visuals: Visuals) -> Visuals {
+    let dark = visuals.dark_mode;
+    let (text, weak, button, hovered, selected) = if dark {
+        (
+            Color32::WHITE,
+            Color32::from_gray(0xad),
+            Color32::from_gray(0x2f),
+            Color32::from_gray(0x3a),
+            Color32::from_gray(0x37),
+        )
+    } else {
+        (
+            Color32::from_gray(0x1b),
+            Color32::from_gray(0x5d),
+            Color32::from_gray(0xf0),
+            Color32::from_gray(0xe6),
+            Color32::from_rgb(0xdc, 0xe4, 0xec),
+        )
+    };
+    visuals.panel_fill = palette.page;
+    visuals.window_fill = if dark {
+        Color32::from_gray(0x2b)
+    } else {
+        Color32::WHITE
+    };
+    visuals.window_stroke = Stroke::new(1.0, palette.line);
+    visuals.window_corner_radius = CornerRadius::same(8);
+    visuals.menu_corner_radius = CornerRadius::same(8);
+    visuals.extreme_bg_color = palette.field;
+    visuals.weak_text_color = Some(weak);
+    visuals.hyperlink_color = palette.accent;
+    visuals.selection.bg_fill = selected;
     visuals.selection.stroke = Stroke::new(1.0, text);
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, LIGHT.grid);
-    shape(
-        &mut visuals,
-        text,
-        [
-            Color32::from_rgb(0xdd, 0xe3, 0xe8),
-            Color32::from_rgb(0xe2, 0xe8, 0xed),
-        ],
-    );
-    visuals
-}
-
-fn shape(visuals: &mut Visuals, text: Color32, [button, hovered]: [Color32; 2]) {
     let widgets = &mut visuals.widgets;
+    widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.line);
     widgets.inactive.weak_bg_fill = button;
+    widgets.inactive.bg_fill = button;
+    let edge = Color32::from_gray(if dark { 0x50 } else { 0xb4 });
+    for state in [
+        &mut widgets.inactive,
+        &mut widgets.hovered,
+        &mut widgets.active,
+        &mut widgets.open,
+    ] {
+        state.bg_stroke = Stroke::new(1.0, edge);
+    }
     // Rows of a list use this too, so it is weaker than a button.
-    widgets.hovered.bg_fill = hovered;
+    widgets.hovered.bg_fill = palette.hover;
     widgets.hovered.weak_bg_fill = hovered;
     for state in [
         &mut widgets.noninteractive,
@@ -121,8 +163,9 @@ fn shape(visuals: &mut Visuals, text: Color32, [button, hovered]: [Color32; 2]) 
         &mut widgets.active,
         &mut widgets.open,
     ] {
-        state.corner_radius = CornerRadius::same(5);
+        state.corner_radius = CornerRadius::same(4);
         state.fg_stroke.color = text;
         state.expansion = 0.0;
     }
+    visuals
 }

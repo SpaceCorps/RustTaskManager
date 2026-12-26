@@ -27,3 +27,33 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets
       - run: cargo test --locked --workspace
       - run: cargo run --locked --release -p rtm-cli -- bench
+      # The tests never open a window, so start the app and look at it.
+      - name: Open the app on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --locked --release -p rtm-gui
+          $app = Start-Process target/release/rust-task-manager.exe -PassThru
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size
+          $image = New-Object System.Drawing.Bitmap $size.Width, $size.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $size)
+          $image.Save("$pwd/window.png")
+          if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)" }
+          Stop-Process $app
+      - name: Open the app on macOS
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --locked --release -p rtm-gui
+          target/release/rust-task-manager & app=$!
+          sleep 25
+          screencapture -x window.png || true
+          kill $app
+      - uses: actions/upload-artifact@v7
+        if: always() && runner.os != 'Linux'
+        with:
+          name: window-${{ matrix.os }}
+          path: window.png
+          if-no-files-found: ignore
+          retention-days: 7

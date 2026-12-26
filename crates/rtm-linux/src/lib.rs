@@ -9,7 +9,7 @@ mod system;
 
 pub use control::act;
 
-use rtm_model::{Backend, Connection, RawSnapshot, Volume};
+use rtm_model::{Backend, Connection, RawSnapshot, SystemInfo, Volume};
 use std::{fs::File, io, os::unix::fs::FileExt};
 
 pub struct LinuxBackend {
@@ -30,6 +30,10 @@ impl Backend for LinuxBackend {
     fn sample(&mut self, out: &mut RawSnapshot) -> io::Result<()> {
         self.system.sample(out)?;
         self.processes.sample(&mut out.processes)
+    }
+
+    fn info(&mut self) -> SystemInfo {
+        system::info()
     }
 
     fn volumes(&mut self) -> Vec<Volume> {

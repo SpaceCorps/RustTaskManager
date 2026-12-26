@@ -22,3 +22,8 @@ rtm-macos.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 rtm-windows.workspace = true
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }

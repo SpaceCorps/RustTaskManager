@@ -32,6 +32,8 @@ pub enum Layout {
     List,
     /// Each process below the one that started it.
     Tree,
+    /// One row for each user, with the processes of the user below it.
+    Users,
 }
 
 #[derive(Clone, Debug)]
@@ -57,6 +59,7 @@ impl Query {
     /// Whether a process matches the search, by name, command, user or ID.
     fn matches(&self, process: &Process) -> bool {
         self.needle.is_in(&process.text.name)
+            || self.needle.is_in(&process.text.description)
             || self.needle.is_in(&process.text.command)
             || self.needle.is_in(&process.text.user)
             || self.needle.is_in(itoa(process.key.pid, &mut [0; 10]))
@@ -143,8 +146,18 @@ pub fn rows(snapshot: &Snapshot, query: &Query, toggled: &FxHashSet<ProcessKey>)
     if !query.needle.is_empty() {
         shown.retain(|&index| query.matches(&processes[index]));
     }
-    if query.layout == Layout::Apps {
-        return apps(processes, query, toggled, &shown);
+    match query.layout {
+        Layout::Apps => {
+            return groups(processes, query, toggled, &shown, 2, |process| {
+                &process.text.name
+            });
+        }
+        Layout::Users => {
+            return groups(processes, query, toggled, &shown, 1, |process| {
+                &process.text.user
+            });
+        }
+        Layout::List | Layout::Tree => {}
     }
     let mut rows: Vec<Row> = shown
         .iter()
@@ -169,7 +182,7 @@ fn sort(rows: &mut [Row], processes: &[Process], query: &Query) {
     rows.sort_unstable_by(|a, b| {
         let (left, right) = (&processes[a.index], &processes[b.index]);
         let order = match query.sort {
-            SortKey::Name => names(&left.text.name, &right.text.name),
+            SortKey::Name => names(left.text.title(), right.text.title()),
             SortKey::Pid => left.key.pid.cmp(&right.key.pid),
             SortKey::User => names(&left.text.user, &right.text.user),
             SortKey::Cpu => a
@@ -201,16 +214,19 @@ fn names(a: &str, b: &str) -> Ordering {
         .cmp(b.bytes().map(|byte| byte.to_ascii_lowercase()))
 }
 
-fn apps(
-    processes: &[Process],
+/// Joins processes with the same `name`, when there are at least `smallest`.
+fn groups<'a>(
+    processes: &'a [Process],
     query: &Query,
     toggled: &FxHashSet<ProcessKey>,
     shown: &[usize],
+    smallest: usize,
+    name: impl Fn(&'a Process) -> &'a str,
 ) -> Vec<Row> {
     let mut members: FxHashMap<&str, Vec<usize>> = FxHashMap::default();
     for &index in shown {
         members
-            .entry(&processes[index].text.name)
+            .entry(name(&processes[index]))
             .or_default()
             .push(index);
     }
@@ -226,7 +242,7 @@ fn apps(
             for &index in &members[1..] {
                 row.totals.add(&Totals::of(&processes[index]));
             }
-            if members.len() > 1 {
+            if members.len() >= smallest {
                 row.group = true;
                 row.count = members.len() as u32;
                 row.open = Some(toggled.contains(&processes[members[0]].key));
@@ -239,7 +255,7 @@ fn apps(
     for group in groups {
         rows.push(group);
         if group.open == Some(true) {
-            let mut children: Vec<Row> = members[&*processes[group.index].text.name]
+            let mut children: Vec<Row> = members[name(&processes[group.index])]
                 .iter()
                 .map(|&index| single(processes, index, 1))
                 .collect();
@@ -391,7 +407,8 @@ mod tests {
             text: Arc::new(ProcessText {
                 name: name.into(),
                 command: format!("/bin/{name} --flag"),
-                user: "mika".into(),
+                user: if pid == 1 { "root" } else { "mika" }.into(),
+                ..ProcessText::default()
             }),
             state: ProcessState::Sleeping,
             threads: 1,
@@ -459,6 +476,15 @@ mod tests {
         assert_eq!(first.open, Some(false));
         let open = shown(&query, &[ProcessKey { pid: 20, start: 6 }]);
         assert_eq!(open[..3], [(20, 0, 2), (21, 1, 1), (20, 1, 1)]);
+    }
+
+    #[test]
+    fn users_are_always_groups() {
+        let mut query = Query::new(Layout::Users, SortKey::Cpu);
+        assert_eq!(shown(&query, &[]), [(10, 0, 5), (1, 0, 1)]);
+        query.sort = SortKey::Memory;
+        let open = shown(&query, &[ProcessKey { pid: 1, start: 1 }]);
+        assert_eq!(open[1..], [(1, 0, 1), (1, 1, 1)]);
     }
 
     #[test]

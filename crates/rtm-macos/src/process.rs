@@ -224,9 +224,20 @@ fn read_text(pid: c_int, basic: &Basic, user: String) -> ProcessText {
         .unwrap_or(&basic.short_name);
     ProcessText {
         name: if pid == 0 { "kernel_task" } else { name }.to_owned(),
-        command: arguments(pid).filter(|all| !all.is_empty()).unwrap_or(path),
+        description: app_name(&path).unwrap_or_default().to_owned(),
+        command: arguments(pid)
+            .filter(|all| !all.is_empty())
+            .unwrap_or_else(|| path.clone()),
+        path,
         user,
     }
+}
+
+/// The app that a program belongs to. Helpers are apps inside of the main app, so
+/// the first one counts.
+fn app_name(path: &str) -> Option<&str> {
+    let (before, _) = path.split_once(".app/")?;
+    before.rsplit('/').next()
 }
 
 fn path(pid: c_int) -> String {

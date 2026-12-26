@@ -181,3 +181,22 @@ fn finds_the_owner_of_a_port() {
         assert_eq!(found.remote, None);
     }
 }
+
+#[test]
+fn the_computer_and_this_program_have_names() {
+    let mut backend = rtm_platform::backend().unwrap();
+    let info = backend.info();
+    // Arm on Linux tells the maker of the CPU as a number only.
+    if !cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        assert!(!info.cpu_name.is_empty());
+    }
+    assert!(info.cores.is_none_or(|cores| cores > 0));
+    assert!(
+        info.booted
+            .is_some_and(|at| at < std::time::SystemTime::now())
+    );
+    let this = find(&mut *backend, std::process::id()).unwrap();
+    let path = std::path::Path::new(&this.text.path);
+    let expected = std::env::current_exe().unwrap();
+    assert_eq!(path.file_name(), expected.file_name());
+}

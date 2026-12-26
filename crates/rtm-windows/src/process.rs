@@ -3,6 +3,7 @@
 use crate::{
     Process, narrow,
     nt::{self, Buffer, ProcessInfo, ThreadInfo},
+    version,
 };
 use rtm_model::{Pid, Priority, ProcessKey, ProcessState, ProcessText, RawProcess};
 use rustc_hash::FxHashMap;
@@ -36,6 +37,8 @@ pub struct Processes {
     buffer: Buffer,
     known: FxHashMap<Pid, Known>,
     users: FxHashMap<Vec<u8>, String>,
+    /// What each program file calls itself.
+    descriptions: FxHashMap<String, String>,
     round: u64,
 }
 
@@ -69,11 +72,14 @@ impl Processes {
         let known = match self.known.get_mut(&pid) {
             Some(known) if known.start == start => known,
             _ => {
-                let text = Arc::new(read_text(
-                    pid,
-                    self.buffer.text(&info.name),
-                    &mut self.users,
-                ));
+                let mut text = read_text(pid, self.buffer.text(&info.name), &mut self.users);
+                if !text.path.is_empty() {
+                    let known = self.descriptions.entry(text.path.clone());
+                    text.description = known
+                        .or_insert_with_key(|path| version::description(path).unwrap_or_default())
+                        .clone();
+                }
+                let text = Arc::new(text);
                 self.known.insert(
                     pid,
                     Known {
@@ -150,17 +156,27 @@ fn read_text(pid: Pid, name: String, users: &mut FxHashMap<Vec<u8>, String>) -> 
     };
     // Fails for the processes of other users, unless run as administrator.
     let Ok(process) = Process::open(pid, PROCESS_QUERY_LIMITED_INFORMATION) else {
+        // Programs open this form of the path like any other.
+        let path = nt::device_path(pid)
+            .ok()
+            .filter(|path| path.starts_with('\\'))
+            .map(|path| format!(r"\\?\GLOBALROOT{path}"))
+            .unwrap_or_default();
         return ProcessText {
             name,
+            path,
             ..ProcessText::default()
         };
     };
+    let path = image_path(&process);
     let command = match nt::command_line(process.raw()) {
         Ok(command) if !command.is_empty() => command,
-        _ => image_path(&process),
+        _ => path.clone(),
     };
     ProcessText {
         name,
+        description: String::new(),
+        path,
         command,
         user: user(&process, users).unwrap_or_default(),
     }

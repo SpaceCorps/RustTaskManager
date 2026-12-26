@@ -1,11 +1,12 @@
 //! CPU, memory and network counters of the whole system, and local volumes.
 
 use crate::process::sysctl;
-use rtm_model::{CoreTicks, Memory, RawDevice, RawSnapshot, Volume};
+use rtm_model::{CoreTicks, Memory, RawDevice, RawSnapshot, SystemInfo, Volume};
 use std::{
     ffi::{CStr, c_char, c_int},
     io,
     mem::MaybeUninit,
+    time::{Duration, SystemTime},
 };
 
 const HOST_VM_INFO64: c_int = 4;
@@ -107,6 +108,8 @@ impl System {
             used: (pages * page).min(self.total_memory),
             swap_total: swap.map_or(0, |swap| swap.xsu_total),
             swap_used: swap.map_or(0, |swap| swap.xsu_used),
+            cached: (u64::from(vm.external_page_count) + u64::from(vm.purgeable_count)) * page,
+            committed: None,
         })
     }
 }
@@ -127,6 +130,35 @@ fn by_name<T: Copy>(name: &CStr) -> Option<T> {
     };
     // SAFETY: the call filled the whole value.
     (code == 0 && length == size_of::<T>()).then(|| unsafe { value.assume_init() })
+}
+
+pub fn info() -> SystemInfo {
+    SystemInfo {
+        cpu_name: text_by_name(c"machdep.cpu.brand_string").unwrap_or_default(),
+        cores: by_name::<c_int>(c"hw.physicalcpu").map(|cores| cores as u32),
+        // Apple silicon does not tell its speed.
+        base_mhz: by_name::<u64>(c"hw.cpufrequency").map(|hertz| (hertz / 1_000_000) as u32),
+        booted: by_name::<libc::timeval>(c"kern.boottime").and_then(|time| {
+            SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(time.tv_sec as u64))
+        }),
+    }
+}
+
+fn text_by_name(name: &CStr) -> Option<String> {
+    let mut buffer = [0u8; 256];
+    let mut length = buffer.len();
+    // SAFETY: the name is a C string, and the buffer holds `length` bytes.
+    let code = unsafe {
+        libc::sysctlbyname(
+            name.as_ptr(),
+            buffer.as_mut_ptr().cast(),
+            &mut length,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    let text = CStr::from_bytes_until_nul(&buffer).ok()?;
+    (code == 0).then(|| text.to_string_lossy().into_owned())
 }
 
 fn networks(out: &mut Vec<RawDevice>) {
@@ -151,6 +183,7 @@ fn networks(out: &mut Vec<RawDevice>) {
                     name: name.into(),
                     input: message.ifm_data.ifi_ibytes,
                     output: message.ifm_data.ifi_obytes,
+                    busy_ns: None,
                 });
             }
         }

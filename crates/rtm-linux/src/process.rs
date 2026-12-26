@@ -220,6 +220,10 @@ fn read_text(
         .unwrap_or_default();
     ProcessText {
         name: full_name(&short_name, &raw),
+        description: String::new(),
+        path: fs::read_link(format!("/proc/{pid}/exe"))
+            .map(|path| path.to_string_lossy().into_owned())
+            .unwrap_or_default(),
         command: command_line(&raw),
         user,
     }

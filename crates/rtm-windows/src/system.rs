@@ -5,11 +5,12 @@ use crate::{
     nt::{self, Buffer},
     wide,
 };
-use rtm_model::{CoreTicks, Memory, RawDevice, RawSnapshot, Volume};
+use rtm_model::{CoreTicks, Memory, RawDevice, RawSnapshot, SystemInfo, Volume};
 use std::{
     io,
     os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
     sync::Arc,
+    time::{Duration, SystemTime},
 };
 use windows_sys::Win32::{
     Foundation::INVALID_HANDLE_VALUE,
@@ -21,7 +22,12 @@ use windows_sys::Win32::{
     System::{
         IO::DeviceIoControl,
         Ioctl::{DISK_PERFORMANCE, IOCTL_DISK_PERFORMANCE},
-        SystemInformation::{GetSystemInfo, GlobalMemoryStatusEx, MEMORYSTATUSEX, SYSTEM_INFO},
+        ProcessStatus::{GetPerformanceInfo, PERFORMANCE_INFORMATION},
+        Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW},
+        SystemInformation::{
+            GetLogicalProcessorInformationEx, GetSystemInfo, GetTickCount64, GlobalMemoryStatusEx,
+            MEMORYSTATUSEX, RelationProcessorCore, SYSTEM_INFO,
+        },
         Threading::GetActiveProcessorGroupCount,
         WindowsProgramming::DRIVE_FIXED,
     },
@@ -80,6 +86,15 @@ impl System {
         // SAFETY: the structure is valid for the write.
         unsafe { GetSystemInfo(&mut info) };
         let page = u64::from(info.dwPageSize);
+        let size = size_of::<PERFORMANCE_INFORMATION>() as u32;
+        let mut performance = PERFORMANCE_INFORMATION {
+            cb: size,
+            ..Default::default()
+        };
+        // SAFETY: the structure is valid and has the size given.
+        if unsafe { GetPerformanceInfo(&mut performance, size) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
         // Without a page file there is nothing to show, so an error is no reason
         // to fail.
         let (swap_total, swap_used) = nt::page_files(&mut self.buffer).unwrap_or_default();
@@ -88,6 +103,11 @@ impl System {
             used: status.ullTotalPhys.saturating_sub(status.ullAvailPhys),
             swap_total: swap_total * page,
             swap_used: swap_used * page,
+            cached: performance.SystemCache as u64 * page,
+            committed: Some((
+                performance.CommitTotal as u64 * page,
+                performance.CommitLimit as u64 * page,
+            )),
         })
     }
 
@@ -110,11 +130,12 @@ impl System {
         out.clear();
         // A disk that was unplugged stops answering.
         self.disks.retain(|disk| match disk_counters(&disk.handle) {
-            Some((input, output)) => {
+            Some((input, output, busy_ns)) => {
                 out.push(RawDevice {
                     name: Arc::clone(&disk.name),
                     input,
                     output,
+                    busy_ns: Some(busy_ns),
                 });
                 true
             }
@@ -146,7 +167,7 @@ fn open_disk(index: usize) -> Option<OwnedHandle> {
     Some(unsafe { OwnedHandle::from_raw_handle(handle) })
 }
 
-fn disk_counters(disk: &OwnedHandle) -> Option<(u64, u64)> {
+fn disk_counters(disk: &OwnedHandle) -> Option<(u64, u64, u64)> {
     let mut counters = DISK_PERFORMANCE::default();
     let mut returned = 0;
     // SAFETY: the handle is open, and the output buffer has the size given.
@@ -162,7 +183,13 @@ fn disk_counters(disk: &OwnedHandle) -> Option<(u64, u64)> {
             std::ptr::null_mut(),
         )
     };
-    (ok != 0).then_some((counters.BytesRead as u64, counters.BytesWritten as u64))
+    // Both times count units of 100 nanoseconds, and the query time is a clock.
+    let busy = counters.QueryTime.saturating_sub(counters.IdleTime);
+    (ok != 0).then_some((
+        counters.BytesRead as u64,
+        counters.BytesWritten as u64,
+        busy as u64 * 100,
+    ))
 }
 
 fn networks(out: &mut Vec<RawDevice>) -> io::Result<()> {
@@ -188,11 +215,84 @@ fn networks(out: &mut Vec<RawDevice>) -> io::Result<()> {
             name: narrow(&row.Alias).into(),
             input: row.InOctets,
             output: row.OutOctets,
+            busy_ns: None,
         })
     }));
     // SAFETY: the table came from GetIfTable2, and `rows` is not used again.
     unsafe { FreeMibTable(table.cast()) };
     Ok(())
+}
+
+pub fn info() -> SystemInfo {
+    let mut name = [0u16; 128];
+    let mut mhz = [0u16; 2];
+    let has_name = registry("ProcessorNameString", RRF_RT_REG_SZ, &mut name);
+    let has_mhz = registry("~MHz", RRF_RT_REG_DWORD, &mut mhz);
+    // SAFETY: a plain system call.
+    let uptime = Duration::from_millis(unsafe { GetTickCount64() });
+    SystemInfo {
+        cpu_name: if has_name {
+            narrow(&name).trim().to_owned()
+        } else {
+            String::new()
+        },
+        cores: cores(),
+        base_mhz: has_mhz.then(|| u32::from(mhz[1]) << 16 | u32::from(mhz[0])),
+        booted: SystemTime::now().checked_sub(uptime),
+    }
+}
+
+/// Reads a value that describes the first CPU.
+fn registry(value: &str, kind: u32, out: &mut [u16]) -> bool {
+    let key = wide(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+    let value = wide(value);
+    let mut size = size_of_val(out) as u32;
+    // SAFETY: both names end with a zero, and the buffer has the size given.
+    let code = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            key.as_ptr(),
+            value.as_ptr(),
+            kind,
+            std::ptr::null_mut(),
+            out.as_mut_ptr().cast(),
+            &mut size,
+        )
+    };
+    code == 0
+}
+
+/// Counts physical cores. The answer has one record for each, and each record
+/// starts with a kind and its own size.
+fn cores() -> Option<u32> {
+    let mut size = 0;
+    // SAFETY: a null buffer asks for the size only.
+    unsafe {
+        GetLogicalProcessorInformationEx(RelationProcessorCore, std::ptr::null_mut(), &mut size);
+    }
+    let mut words = vec![0u64; (size as usize).div_ceil(8)];
+    // SAFETY: the buffer is valid for `size` bytes and aligned for the records.
+    let ok = unsafe {
+        GetLogicalProcessorInformationEx(
+            RelationProcessorCore,
+            words.as_mut_ptr().cast(),
+            &mut size,
+        )
+    };
+    if ok == 0 {
+        return None;
+    }
+    let (mut offset, mut count) = (0, 0);
+    while let Some(word) = words.get(offset / 8).filter(|_| offset < size as usize) {
+        // The size is in the upper half on every Windows, which is little-endian.
+        let length = (word >> 32) as usize;
+        if length == 0 {
+            break;
+        }
+        offset += length;
+        count += 1;
+    }
+    Some(count)
 }
 
 pub fn volumes() -> Vec<Volume> {

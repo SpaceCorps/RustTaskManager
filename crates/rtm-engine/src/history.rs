@@ -1,4 +1,4 @@
-use rtm_model::{ProcessKey, ProcessText, Snapshot, total};
+use rtm_model::{Device, ProcessKey, ProcessText, Snapshot};
 use std::{collections::VecDeque, sync::Arc, time::SystemTime};
 
 /// One hour at one sample per second.
@@ -37,6 +37,16 @@ impl Track {
     }
 }
 
+/// The past of one disk or network adapter, in bytes per second.
+#[derive(Debug)]
+pub struct DeviceTrack {
+    pub name: Arc<str>,
+    pub input: Track,
+    pub output: Track,
+    /// Percent. Stays empty for a device that does not tell it.
+    pub active: Track,
+}
+
 /// What one process used at a past moment.
 #[derive(Clone, Debug)]
 pub struct Usage {
@@ -53,16 +63,14 @@ pub struct Moment {
     pub top: Box<[Usage]>,
 }
 
-/// The last hour. The values of every track and the moments line up, except for
-/// `cores`, which is shorter.
+/// The last hour. The newest values and the newest moment belong together. A
+/// track can be shorter, for a device that was plugged in later.
 #[derive(Debug)]
 pub struct History {
     pub cpu: Track,
     pub memory: Track,
-    pub disk_read: Track,
-    pub disk_write: Track,
-    pub net_in: Track,
-    pub net_out: Track,
+    pub disks: Vec<DeviceTrack>,
+    pub networks: Vec<DeviceTrack>,
     pub cores: Vec<Track>,
     pub moments: VecDeque<Moment>,
 }
@@ -73,10 +81,8 @@ impl Default for History {
         Self {
             cpu: track(),
             memory: track(),
-            disk_read: track(),
-            disk_write: track(),
-            net_in: track(),
-            net_out: track(),
+            disks: Vec::new(),
+            networks: Vec::new(),
             cores: Vec::new(),
             moments: VecDeque::new(),
         }
@@ -87,12 +93,8 @@ impl History {
     pub fn push(&mut self, snapshot: &Snapshot) {
         self.cpu.push(snapshot.cpu);
         self.memory.push(snapshot.memory_percent());
-        let (read, write) = total(&snapshot.disks);
-        self.disk_read.push(read as f32);
-        self.disk_write.push(write as f32);
-        let (received, sent) = total(&snapshot.networks);
-        self.net_in.push(received as f32);
-        self.net_out.push(sent as f32);
+        push_devices(&mut self.disks, &snapshot.disks);
+        push_devices(&mut self.networks, &snapshot.networks);
         self.cores
             .resize_with(snapshot.cores.len(), || Track::new(CORE_SAMPLES));
         for (track, &core) in self.cores.iter_mut().zip(&snapshot.cores) {
@@ -105,6 +107,31 @@ impl History {
             at: snapshot.at,
             top: top(snapshot),
         });
+    }
+}
+
+fn push_devices(tracks: &mut Vec<DeviceTrack>, devices: &[Device]) {
+    // A device that is gone takes its history along.
+    tracks.retain(|track| devices.iter().any(|device| device.name == track.name));
+    for device in devices {
+        let index = match tracks.iter().position(|track| track.name == device.name) {
+            Some(index) => index,
+            None => {
+                tracks.push(DeviceTrack {
+                    name: Arc::clone(&device.name),
+                    input: Track::new(MOMENTS),
+                    output: Track::new(MOMENTS),
+                    active: Track::new(MOMENTS),
+                });
+                tracks.len() - 1
+            }
+        };
+        let track = &mut tracks[index];
+        track.input.push(device.input as f32);
+        track.output.push(device.output as f32);
+        if let Some(active) = device.active {
+            track.active.push(active);
+        }
     }
 }
 

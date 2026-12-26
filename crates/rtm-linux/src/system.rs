@@ -1,9 +1,17 @@
 //! CPU, memory, disk and network counters of the whole system.
 
 use crate::{parse, read_again};
-use rtm_model::{CoreTicks, Memory, RawDevice, RawSnapshot, Volume};
-use rustc_hash::FxHashMap;
-use std::{ffi::CString, fs, fs::File, io, path::Path, sync::Arc};
+use rtm_model::{CoreTicks, Memory, RawDevice, RawSnapshot, SystemInfo, Volume};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::{
+    ffi::CString,
+    fs,
+    fs::File,
+    io,
+    path::Path,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
 pub struct System {
     stat: File,
@@ -50,12 +58,14 @@ impl System {
                     && let Some(name) = self.disks.name(name)
                     && let Some(read) = fields.nth(2).and_then(parse::number)
                     && let Some(written) = fields.nth(3).and_then(parse::number)
+                    && let Some(busy_ms) = fields.nth(2).and_then(parse::number)
                 {
                     // The kernel counts in units of 512 bytes for every disk.
                     out.disks.push(RawDevice {
                         name,
                         input: read * 512,
                         output: written * 512,
+                        busy_ns: Some(busy_ms * 1_000_000),
                     });
                 }
             }
@@ -75,6 +85,7 @@ impl System {
                             name,
                             input: received,
                             output: sent,
+                            busy_ns: None,
                         });
                     }
                 }
@@ -165,7 +176,47 @@ fn memory(text: &[u8]) -> Memory {
         used: total.saturating_sub(value(b"MemAvailable:")),
         swap_total,
         swap_used: swap_total.saturating_sub(value(b"SwapFree:")),
+        cached: value(b"Cached:") + value(b"Buffers:"),
+        committed: Some((value(b"Committed_AS:"), value(b"CommitLimit:"))),
     }
+}
+
+pub fn info() -> SystemInfo {
+    let text = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+    let field = |name: &str| {
+        text.lines()
+            .find_map(|line| line.strip_prefix(name)?.trim_start().strip_prefix(':'))
+            .map(str::trim)
+    };
+    let uptime = fs::read_to_string("/proc/uptime").ok().and_then(|text| {
+        let seconds: f64 = text.split(' ').next()?.parse().ok()?;
+        SystemTime::now().checked_sub(Duration::try_from_secs_f64(seconds).ok()?)
+    });
+    let khz = fs::read_to_string("/sys/devices/system/cpu/cpu0/cpufreq/base_frequency")
+        .ok()
+        .and_then(|text| text.trim().parse::<u32>().ok());
+    SystemInfo {
+        cpu_name: field("model name").unwrap_or_default().to_owned(),
+        cores: cores(),
+        base_mhz: khz.map(|khz| khz / 1000).or_else(|| {
+            let mhz: f32 = field("cpu MHz")?.parse().ok()?;
+            Some(mhz as u32)
+        }),
+        booted: uptime,
+    }
+}
+
+/// Counts physical cores. Logical CPUs on one core share both of its numbers.
+fn cores() -> Option<u32> {
+    let mut seen = FxHashSet::default();
+    for entry in fs::read_dir("/sys/devices/system/cpu").ok()?.flatten() {
+        let topology = entry.path().join("topology");
+        let read = |file| fs::read_to_string(topology.join(file)).ok();
+        if let (Some(package), Some(core)) = (read("physical_package_id"), read("core_id")) {
+            seen.insert((package, core));
+        }
+    }
+    (!seen.is_empty()).then_some(seen.len() as u32)
 }
 
 /// File systems on local disks. A network share is left out, because asking an
@@ -233,7 +284,7 @@ mod tests {
 
     #[test]
     fn used_memory_leaves_out_the_cache() {
-        let text = b"MemTotal: 1000 kB\nMemFree: 100 kB\nMemAvailable: 600 kB\nSwapTotal: 50 kB\nSwapFree: 20 kB\n";
+        let text = b"MemTotal: 1000 kB\nMemFree: 100 kB\nMemAvailable: 600 kB\nCached: 300 kB\nSwapTotal: 50 kB\nSwapFree: 20 kB\nCommitLimit: 9 kB\nCommitted_AS: 7 kB\n";
         assert_eq!(
             memory(text),
             Memory {
@@ -241,6 +292,8 @@ mod tests {
                 used: 400 * 1024,
                 swap_total: 50 * 1024,
                 swap_used: 30 * 1024,
+                cached: 300 * 1024,
+                committed: Some((7 * 1024, 9 * 1024)),
             }
         );
     }

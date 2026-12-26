@@ -1,5 +1,5 @@
 use crate::{History, Sampler};
-use rtm_model::{Connection, Snapshot, Volume};
+use rtm_model::{Connection, Snapshot, SystemInfo, Volume};
 use std::{
     io,
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
@@ -46,6 +46,7 @@ struct State {
     stop: bool,
     snapshot: Option<Arc<Snapshot>>,
     history: History,
+    info: Arc<SystemInfo>,
     volumes: Arc<[Volume]>,
     sockets: Sockets,
     error: Option<String>,
@@ -119,6 +120,10 @@ impl Monitor {
         self.shared.lock().snapshot.clone()
     }
 
+    pub fn info(&self) -> Arc<SystemInfo> {
+        Arc::clone(&self.shared.lock().info)
+    }
+
     pub fn volumes(&self) -> Arc<[Volume]> {
         Arc::clone(&self.shared.lock().volumes)
     }
@@ -146,6 +151,8 @@ impl Drop for Monitor {
 }
 
 fn run_sampler(shared: &Shared, mut sampler: Sampler) {
+    let info = Arc::new(sampler.info());
+    shared.lock().info = info;
     let mut next = Instant::now();
     let mut next_volumes = Instant::now();
     loop {

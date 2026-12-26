@@ -17,6 +17,7 @@ path = "src/main.rs"
 
 [dependencies]
 egui_extras.workspace = true
+rtm-icons.workspace = true
 rtm-engine.workspace = true
 rtm-model.workspace = true
 rtm-platform.workspace = true
@@ -27,13 +28,18 @@ rustc-hash.workspace = true
 # OpenGL starts fastest and uses the least memory on Linux. Windows and macOS
 # use their own graphics API, and Windows can fall back to OpenGL.
 [target."cfg(target_os = \"linux\")".dependencies]
-eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "glow", "system_fonts", "wayland", "x11"] }
+eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "persistence", "glow", "system_fonts", "wayland", "x11"] }
 
 [target."cfg(windows)".dependencies]
-eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "glow", "system_fonts", "wgpu"] }
+eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "persistence", "glow", "system_fonts", "wgpu"] }
+raw-window-handle.workspace = true
 
 [target."cfg(target_os = \"macos\")".dependencies]
-eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "system_fonts", "wgpu"] }
+eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "persistence", "system_fonts", "wgpu"] }
+
+[target."cfg(windows)".dependencies.windows-sys]
+workspace = true
+features = ["Win32_Foundation", "Win32_Graphics_Dwm"]
 
 [build-dependencies]
 winresource.workspace = true

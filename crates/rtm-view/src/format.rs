@@ -40,6 +40,18 @@ pub fn ago(age: Duration) -> String {
     }
 }
 
+/// Days, hours, minutes and seconds, like "1:02:03:04".
+pub fn clock(time: Duration) -> String {
+    let seconds = time.as_secs();
+    format!(
+        "{}:{:02}:{:02}:{:02}",
+        seconds / 86_400,
+        seconds / 3600 % 24,
+        seconds / 60 % 60,
+        seconds % 60
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,5 +80,6 @@ mod tests {
         assert_eq!(percent(100.0), "100%");
         assert_eq!(ago(Duration::from_secs(200)), "3 min 20 s");
         assert_eq!(ago(Duration::from_secs(3700)), "1 h 1 min");
+        assert_eq!(clock(Duration::from_secs(93_784)), "1:02:03:04");
     }
 }

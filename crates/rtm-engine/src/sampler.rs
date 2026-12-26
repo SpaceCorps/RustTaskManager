@@ -1,6 +1,6 @@
 use rtm_model::{
     Backend, CoreTicks, Device, Process, ProcessKey, RawDevice, RawProcess, RawSnapshot, Snapshot,
-    Volume, percent,
+    SystemInfo, Volume, percent,
 };
 use rustc_hash::FxHashMap;
 use std::{
@@ -46,6 +46,10 @@ impl Sampler {
     pub fn sample(&mut self) -> io::Result<Snapshot> {
         self.backend.sample(&mut self.raw)?;
         Ok(self.compare(Instant::now()))
+    }
+
+    pub fn info(&mut self) -> SystemInfo {
+        self.backend.info()
     }
 
     pub fn volumes(&mut self) -> Vec<Volume> {
@@ -195,6 +199,9 @@ fn devices(now: &[RawDevice], before: Option<&[RawDevice]>, elapsed: Duration) -
                 name: Arc::clone(&device.name),
                 input: per_second(device.input, old.input, elapsed),
                 output: per_second(device.output, old.output, elapsed),
+                active: device.busy_ns.zip(old.busy_ns).map(|(now, before)| {
+                    percent(now.saturating_sub(before), elapsed.as_nanos() as u64)
+                }),
             }
         })
         .collect()
@@ -218,6 +225,9 @@ mod tests {
     impl Backend for Nothing {
         fn sample(&mut self, _: &mut RawSnapshot) -> io::Result<()> {
             Ok(())
+        }
+        fn info(&mut self) -> SystemInfo {
+            SystemInfo::default()
         }
         fn volumes(&mut self) -> Vec<Volume> {
             Vec::new()
@@ -246,6 +256,7 @@ mod tests {
                 name: "en0".into(),
                 input: received,
                 output: 0,
+                busy_ns: Some(received * 100_000),
             }],
         }
     }
@@ -280,6 +291,10 @@ mod tests {
         assert_eq!(second.cpu, 25.0);
         // The network counter was reset.
         assert_eq!(second.networks[0].input, 0);
+        assert_eq!(second.networks[0].active, Some(0.0));
+        sampler.raw.networks[0].busy_ns = Some(600_000_000);
+        let third = sampler.compare(start + Duration::from_secs(3));
+        assert_eq!(third.networks[0].active, Some(50.0));
     }
 
     #[test]

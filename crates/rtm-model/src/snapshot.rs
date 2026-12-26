@@ -22,11 +22,13 @@ pub struct Process {
 }
 
 /// Bytes per second: read and written, or received and sent.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Device {
     pub name: Arc<str>,
     pub input: u64,
     pub output: u64,
+    /// Percent of the time that a disk was busy.
+    pub active: Option<f32>,
 }
 
 #[derive(Clone, Debug)]

@@ -1,0 +1,243 @@
+//! Parts that several pages use.
+
+use crate::{
+    fonts,
+    glyph::{Glyph, chevron},
+    theme::palette,
+};
+use eframe::egui::{
+    Align2, CornerRadius, FontId, Frame, Id, Margin, Rect, Response, Role, Sense, Stroke,
+    StrokeKind, TextEdit, TextStyle, Ui, Vec2, WidgetInfo, pos2, vec2,
+};
+use egui_extras::TableRow;
+
+/// The height of the bar with the title and the commands of a page.
+pub const HEADER: f32 = 52.0;
+/// The height of a row in a list.
+pub const ROW: f32 = 25.0;
+/// Free space on both sides of a cell.
+pub const PAD: f32 = 9.0;
+
+/// A flat button with a symbol, and a name if there is room for it.
+pub fn command(ui: &mut Ui, glyph: Glyph, name: &str, enabled: bool, wide: bool) -> Response {
+    let font = TextStyle::Body.resolve(ui.style());
+    let color = ui.visuals().text_color();
+    let color = if enabled {
+        color
+    } else {
+        color.gamma_multiply(0.4)
+    };
+    let text = ui.painter().layout_no_wrap(name.to_owned(), font, color);
+    let width = if wide { 44.0 + text.size().x } else { 36.0 };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 32.0), sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
+    if enabled && (response.hovered() || response.has_focus()) {
+        ui.painter().rect_filled(rect, 4.0, palette(ui).hover);
+    }
+    let symbol = Rect::from_min_size(rect.min, vec2(36.0, 32.0));
+    glyph.draw(ui.painter(), symbol, 17.0, color);
+    if wide {
+        let position = pos2(rect.left() + 34.0, rect.center().y - text.size().y / 2.0);
+        ui.painter().galley(position, text, color);
+        response
+    } else {
+        response.on_hover_text(name)
+    }
+}
+
+/// A short vertical line between commands.
+pub fn divider(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(9.0, 28.0), Sense::hover());
+    let stroke = Stroke::new(1.0, palette(ui).line);
+    ui.painter().vline(rect.center().x, rect.y_range(), stroke);
+}
+
+/// A text field with a line below it that lights up while the person types.
+pub fn field(ui: &mut Ui, id: Id, text: &mut String, hint: &str, width: f32) -> Response {
+    let search = id == Id::unique("search");
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
+    let colors = palette(ui);
+    let stroke = Stroke::new(1.0, colors.line);
+    ui.painter()
+        .rect(rect, 4.0, colors.field, stroke, StrokeKind::Inside);
+    let left = if search { 36.0 } else { 10.0 };
+    if search {
+        let symbol = Rect::from_min_size(rect.min, vec2(36.0, 32.0));
+        let color = ui.visuals().weak_text_color();
+        Glyph::Search.draw(ui.painter(), symbol, 15.0, color);
+    }
+    let inner = Rect::from_min_max(rect.min + vec2(left, 7.0), rect.max - vec2(8.0, 3.0));
+    let edit = TextEdit::singleline(text)
+        .id(id)
+        .hint_text(hint)
+        .frame(Frame::NONE)
+        .margin(Margin::symmetric(0, 2));
+    let response = ui.put(inner, edit);
+    let (width, color) = if response.has_focus() {
+        (2.0, colors.accent)
+    } else {
+        (1.0, ui.visuals().weak_text_color())
+    };
+    ui.painter().hline(
+        rect.x_range().shrink(3.0),
+        rect.bottom() - width / 2.0,
+        Stroke::new(width, color),
+    );
+    response
+}
+
+/// A cell with a line at its right edge. The table draws that line itself for a
+/// column that the person can resize.
+pub fn cell(ui: &mut TableRow<'_, '_>, resizable: bool, add: impl FnOnce(&mut Ui)) {
+    ui.col(|ui| {
+        let rect = whole(ui);
+        add(ui);
+        if !resizable {
+            edge(ui, rect);
+        }
+    });
+}
+
+/// The cell with the space on its sides.
+fn whole(ui: &Ui) -> Rect {
+    ui.max_rect().expand2(vec2(PAD, 0.0))
+}
+
+fn edge(ui: &Ui, rect: Rect) {
+    let stroke = Stroke::new(1.0, palette(ui).line);
+    ui.painter()
+        .vline(rect.right() - 0.5, rect.y_range(), stroke);
+}
+
+/// Text at the right side of a cell. With a share, the background shows how
+/// much it is.
+pub fn number(ui: &mut TableRow<'_, '_>, text: Option<&str>, share: Option<f32>) {
+    ui.col(|ui| {
+        let rect = whole(ui);
+        if let Some(share) = share {
+            // Lets a little of a selected or hovered row through.
+            let fill = palette(ui).heat(share).gamma_multiply(0.9);
+            ui.painter().rect_filled(rect, 0.0, fill);
+        }
+        let color = if text.is_some() {
+            ui.visuals().text_color()
+        } else {
+            ui.visuals().weak_text_color()
+        };
+        ui.painter().text(
+            ui.max_rect().right_center(),
+            Align2::RIGHT_CENTER,
+            text.unwrap_or("–"),
+            TextStyle::Body.resolve(ui.style()),
+            color,
+        );
+        if text.is_none() {
+            let id = ui.scope_id().with("unknown");
+            ui.interact(rect, id, Sense::hover())
+                .on_hover_text("The system does not show this without more rights");
+        }
+        edge(ui, rect);
+    });
+}
+
+pub struct Heading<'a> {
+    pub name: &'a str,
+    /// A large number above the name.
+    pub total: Option<String>,
+    pub right: bool,
+    /// Whether the list is sorted by it, and whether the largest is first.
+    pub sorted: Option<bool>,
+    pub sortable: bool,
+    pub resizable: bool,
+}
+
+/// The top of a column. Returns whether the person clicked on it.
+pub fn heading(header: &mut TableRow<'_, '_>, heading: &Heading<'_>) -> bool {
+    let mut clicked = false;
+    header.col(|ui| {
+        let rect = whole(ui);
+        let sense = if heading.sortable {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let response = ui.interact(rect, ui.scope_id().with(heading.name), sense);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, heading.name));
+        if heading.sortable && response.hovered() {
+            ui.painter().rect_filled(rect, 0.0, palette(ui).hover);
+        }
+        clicked = response.clicked();
+        let inner = ui.max_rect();
+        let (x, align) = if heading.right {
+            (inner.right(), Align2::RIGHT_BOTTOM)
+        } else {
+            (inner.left(), Align2::LEFT_BOTTOM)
+        };
+        let weak = ui.visuals().weak_text_color();
+        let label = ui.painter().text(
+            pos2(x, rect.bottom() - 6.0),
+            align,
+            heading.name,
+            FontId::proportional(12.5),
+            weak,
+        );
+        if let Some(total) = &heading.total {
+            ui.painter().text(
+                pos2(x, label.top() - 1.0),
+                align,
+                total,
+                FontId::proportional(17.0),
+                ui.visuals().text_color(),
+            );
+        }
+        if let Some(down) = heading.sorted {
+            let direction = if down { Vec2::DOWN } else { Vec2::UP };
+            let center = pos2(rect.center().x, rect.top() + 6.0);
+            chevron(ui.painter(), center, direction, weak);
+        }
+        if !heading.resizable {
+            edge(ui, rect);
+        }
+    });
+    clicked
+}
+
+/// The line below the headings of a list, over the whole width.
+pub fn underline(ui: &Ui, y: f32) {
+    let stroke = Stroke::new(1.0, palette(ui).line);
+    ui.painter().hline(ui.max_rect().x_range(), y, stroke);
+}
+
+/// A group of settings or facts on a slightly raised card.
+pub fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let colors = palette(ui);
+    Frame::NONE
+        .fill(colors.frame)
+        .stroke(Stroke::new(1.0, colors.line))
+        .corner_radius(CornerRadius::same(6))
+        .inner_margin(Margin::symmetric(16, 12))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        });
+}
+
+/// A large value below its name.
+pub fn fact(ui: &mut Ui, name: &str, value: &str, size: f32) {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 1.0;
+        let weak = ui.visuals().weak_text_color();
+        ui.label(eframe::egui::RichText::new(name).size(12.5).color(weak));
+        ui.label(eframe::egui::RichText::new(value).size(size));
+    });
+}
+
+/// A title at the start of a part of a page.
+pub fn title(ui: &mut Ui, text: &str) {
+    ui.label(eframe::egui::RichText::new(text).font(fonts::strong(14.0)));
+}

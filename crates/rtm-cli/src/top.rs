@@ -69,7 +69,7 @@ pub fn run(mut query: Query, limit: Option<usize>) -> io::Result<()> {
                         query.layout = match query.layout {
                             Layout::List => Layout::Apps,
                             Layout::Apps => Layout::Tree,
-                            Layout::Tree => Layout::List,
+                            Layout::Tree | Layout::Users => Layout::List,
                         };
                         None
                     }

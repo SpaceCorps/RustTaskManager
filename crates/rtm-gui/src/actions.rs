@@ -2,13 +2,16 @@
 //! action can lose data.
 
 use crate::theme::palette;
-use eframe::egui::{Button, Frame, Id, Key, Modal, RichText, Ui};
+use eframe::egui::{Align2, Area, Button, Frame, Id, Key, Modal, Order, RichText, Sense, Ui, vec2};
 use rtm_engine::Monitor;
 use rtm_model::{Action, Priority, Process, ProcessKey, ProcessState, Snapshot};
 use rtm_view::descendants;
+use std::time::{Duration, Instant};
 
 /// Windows can't ask a process to exit, so it has one way to end it.
 const CAN_ASK: bool = cfg!(unix);
+/// How long a result stays on the screen.
+const NOTICE: Duration = Duration::from_secs(6);
 
 struct Question {
     /// The name that the person clicked on.
@@ -20,6 +23,17 @@ struct Question {
 struct Notice {
     text: String,
     failed: bool,
+    since: Instant,
+}
+
+impl Notice {
+    fn new(text: String, failed: bool) -> Self {
+        Self {
+            text,
+            failed,
+            since: Instant::now(),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -55,6 +69,8 @@ impl Target<'_> {
 }
 
 impl Actions {
+    pub const USUAL_END: Action = if CAN_ASK { Action::End } else { Action::Kill };
+
     pub fn is_open(&self) -> bool {
         self.question.is_some()
     }
@@ -62,10 +78,10 @@ impl Actions {
     /// Asks before ending a process.
     pub fn end(&mut self, snapshot: &Snapshot, target: Target<'_>, action: Action, tree: bool) {
         if target.is_protected() {
-            self.notice = Some(Notice {
-                text: rtm_model::ActionError::Protected.to_string(),
-                failed: true,
-            });
+            self.notice = Some(Notice::new(
+                rtm_model::ActionError::Protected.to_string(),
+                true,
+            ));
             return;
         }
         let keys = if tree {
@@ -74,13 +90,13 @@ impl Actions {
             target.keys(snapshot)
         };
         self.question = Some(Question {
-            name: target.process.text.name.clone(),
+            name: target.process.text.title().to_owned(),
             keys,
             action,
         });
     }
 
-    /// The menu of a row, also used by the bar below the list.
+    /// The menu of a row, also used by the commands of the page.
     pub fn menu(
         &mut self,
         ui: &mut Ui,
@@ -89,15 +105,14 @@ impl Actions {
         monitor: &Monitor,
     ) {
         ui.add_enabled_ui(!target.is_protected(), |ui| {
-            let end = if CAN_ASK { Action::End } else { Action::Kill };
-            if ui.button("End").clicked() {
-                self.end(snapshot, target, end, false);
+            if ui.button("End task").clicked() {
+                self.end(snapshot, target, Self::USUAL_END, false);
             }
-            if CAN_ASK && ui.button("End at once").clicked() {
+            if CAN_ASK && ui.button("End task at once").clicked() {
                 self.end(snapshot, target, Action::Kill, false);
             }
-            if !target.group && ui.button("End with its children").clicked() {
-                self.end(snapshot, target, end, true);
+            if !target.group && ui.button("End process tree").clicked() {
+                self.end(snapshot, target, Self::USUAL_END, true);
             }
             let suspended = target.process.state == ProcessState::Stopped;
             let (name, action) = if suspended {
@@ -108,7 +123,7 @@ impl Actions {
             if ui.button(name).clicked() {
                 self.run(
                     snapshot,
-                    &target.process.text.name,
+                    target.process.text.title(),
                     &target.keys(snapshot),
                     action,
                 );
@@ -120,7 +135,7 @@ impl Actions {
                     if ui.selectable_label(current, priority.label()).clicked() {
                         self.run(
                             snapshot,
-                            &target.process.text.name,
+                            target.process.text.title(),
                             &target.keys(snapshot),
                             Action::SetPriority(priority),
                         );
@@ -131,18 +146,38 @@ impl Actions {
         });
     }
 
-    pub fn notice(&mut self, ui: &mut Ui) {
-        if let Some(notice) = &self.notice {
-            let palette = palette(ui);
-            let color = if notice.failed {
-                palette.bad
-            } else {
-                palette.good
-            };
-            let text = RichText::new(&notice.text).color(color);
-            if ui.selectable_label(false, text).clicked() {
-                self.notice = None;
-            }
+    /// Shows the result of the last action at the bottom for a moment.
+    pub fn notice(&mut self, ui: &Ui) {
+        let Some(notice) = &self.notice else {
+            return;
+        };
+        let age = notice.since.elapsed();
+        if age >= NOTICE {
+            self.notice = None;
+            return;
+        }
+        ui.ctx().request_repaint_after(NOTICE - age);
+        let colors = palette(ui);
+        let color = if notice.failed {
+            colors.bad
+        } else {
+            colors.good
+        };
+        let area = Area::new(Id::unique("notice"))
+            .order(Order::Foreground)
+            .sense(Sense::click())
+            .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -20.0))
+            .show(ui.ctx(), |ui| {
+                Frame::popup(ui.style()).inner_margin(12).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        let (dot, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
+                        ui.painter().circle_filled(dot.center(), 4.0, color);
+                        ui.label(&notice.text);
+                    });
+                });
+            });
+        if area.response.clicked() {
+            self.notice = None;
         }
     }
 
@@ -221,18 +256,15 @@ impl Actions {
             Action::SetPriority(priority) => priority.label(),
         };
         self.notice = Some(match failure {
-            Some(error) => Notice {
-                text: format!("{name}: {error}"),
-                failed: true,
-            },
-            None => Notice {
-                text: match action {
+            Some(error) => Notice::new(format!("{name}: {error}"), true),
+            None => Notice::new(
+                match action {
                     Action::SetPriority(_) => format!("Priority of {name} is now {what}"),
                     _ if done == 1 => format!("{what}: {name}"),
                     _ => format!("{what}: {name}, {done} processes"),
                 },
-                failed: false,
-            },
+                false,
+            ),
         });
     }
 }

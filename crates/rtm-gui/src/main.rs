@@ -6,11 +6,18 @@
 mod actions;
 mod app;
 mod chart;
+mod fonts;
+mod glyph;
+mod history;
+mod icons;
+mod list;
 mod performance;
 mod ports;
-mod processes;
+mod settings;
+mod start;
 mod theme;
-mod timeline;
+mod widgets;
+mod window;
 
 use eframe::{NativeOptions, egui};
 use rtm_engine::Monitor;
@@ -49,7 +56,7 @@ fn open(mut options: NativeOptions) -> eframe::Result {
         .with_title(NAME)
         .with_app_id("rust-task-manager")
         .with_inner_size([1120.0, 740.0])
-        .with_min_inner_size([720.0, 480.0]);
+        .with_min_inner_size([760.0, 480.0]);
     if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../icon.png")) {
         viewport = viewport.with_icon(icon);
     }
@@ -65,6 +72,7 @@ fn open(mut options: NativeOptions) -> eframe::Result {
         NAME,
         options,
         Box::new(|creation| {
+            fonts::install(&creation.egui_ctx);
             theme::install(&creation.egui_ctx);
             let context = creation.egui_ctx.clone();
             let hidden = Arc::new(AtomicBool::new(false));
@@ -75,7 +83,7 @@ fn open(mut options: NativeOptions) -> eframe::Result {
                     context.request_repaint();
                 }
             })?;
-            Ok(Box::new(app::App::new(monitor, hidden)))
+            Ok(Box::new(app::App::new(creation, monitor, hidden)))
         }),
     )
 }

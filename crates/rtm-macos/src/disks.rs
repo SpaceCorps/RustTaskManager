@@ -125,6 +125,10 @@ fn read(driver: &Object, index: usize) -> Option<RawDevice> {
             .into(),
         input: number(&statistics, c"Bytes (Read)")?,
         output: number(&statistics, c"Bytes (Write)")?,
+        // Requests that run side by side count twice, so this can be too high.
+        busy_ns: number(&statistics, c"Total Time (Read)")
+            .zip(number(&statistics, c"Total Time (Write)"))
+            .map(|(read, write)| read + write),
     })
 }
 

@@ -1,6 +1,8 @@
 //! Draws tracks as charts. The newest sample is always at the right edge.
 
-use eframe::egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, pos2};
+use eframe::egui::{
+    Color32, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2,
+};
 use rtm_view::chart::columns;
 
 pub struct Line<'a> {
@@ -35,7 +37,7 @@ pub fn draw(painter: &Painter, rect: Rect, window: usize, limit: f32, lines: &[L
             // A faint area down to the axis, and the range of the column on it.
             let area = line
                 .color
-                .gamma_multiply(if line.filled { 0.16 } else { 0.0 });
+                .gamma_multiply(if line.filled { 0.22 } else { 0.0 });
             let range = line.color.gamma_multiply(0.35);
             strip(&mut mesh, index, top, pos2(x, rect.bottom()), area, 0);
             strip(&mut mesh, index, top, pos2(x, height(low)), range, 2);
@@ -58,10 +60,34 @@ fn strip(mesh: &mut Mesh, index: usize, top: Pos2, bottom: Pos2, color: Color32,
     }
 }
 
-/// Horizontal lines at a quarter, a half and three quarters.
+/// Fine lines in both directions.
 pub fn grid(painter: &Painter, rect: Rect, color: Color32) {
-    for part in [0.25, 0.5, 0.75] {
-        let y = painter.round_to_pixel_center(rect.top() + rect.height() * part);
-        painter.hline(rect.x_range(), y, Stroke::new(1.0, color));
+    let stroke = Stroke::new(1.0, color);
+    // About as large as a finger, but always an even part of the chart.
+    let count = |length: f32| (length / 28.0).round().clamp(2.0, 20.0) as usize;
+    let rows = count(rect.height()).min(10);
+    for row in 1..rows {
+        let y = rect.top() + rect.height() * row as f32 / rows as f32;
+        painter.hline(rect.x_range(), painter.round_to_pixel_center(y), stroke);
     }
+    let columns = count(rect.width());
+    for column in 1..columns {
+        let x = rect.left() + rect.width() * column as f32 / columns as f32;
+        painter.vline(painter.round_to_pixel_center(x), rect.y_range(), stroke);
+    }
+}
+
+/// A border in the color of the resource.
+pub fn border(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(1.0, color.gamma_multiply(0.75));
+    painter.rect_stroke(rect, 0.0, stroke, StrokeKind::Inside);
+}
+
+/// Explains a color.
+pub fn key(ui: &mut Ui, color: Color32, name: &str) {
+    let (rect, _) = ui.allocate_exact_size(vec2(14.0, 10.0), Sense::hover());
+    ui.painter()
+        .rect_filled(rect, 2.0, color.gamma_multiply(0.25));
+    border(ui.painter(), rect, color);
+    ui.weak(name);
 }

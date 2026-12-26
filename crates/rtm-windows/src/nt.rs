@@ -15,6 +15,7 @@ windows_link::link!("ntdll.dll" "system" fn RtlNtStatusToDosError(status: NTSTAT
 const PROCESS_INFORMATION: i32 = 5;
 const PROCESSOR_PERFORMANCE: i32 = 8;
 const PAGE_FILES: i32 = 18;
+const PROCESS_PATH: i32 = 88;
 const PROCESS_COMMAND_LINE: i32 = 60;
 
 const LENGTH_MISMATCH: NTSTATUS = 0xC000_0004_u32 as i32;
@@ -253,6 +254,37 @@ pub fn page_files(buffer: &mut Buffer) -> io::Result<(u64, u64)> {
         offset += file.next as usize;
     }
     Ok((total, used))
+}
+
+#[repr(C)]
+struct ProcessPath {
+    pid: usize,
+    path: UnicodeString,
+}
+
+/// The program file of any process, also when it can't be opened. The path
+/// starts with a device and not with a drive letter.
+pub fn device_path(pid: u32) -> io::Result<String> {
+    let mut text = vec![0u16; 1024];
+    let mut query = ProcessPath {
+        pid: pid as usize,
+        path: UnicodeString {
+            length: 0,
+            capacity: (text.len() * 2) as u16,
+            buffer: text.as_mut_ptr(),
+        },
+    };
+    // SAFETY: the structure is valid, and its text buffer has the capacity given.
+    check(unsafe {
+        NtQuerySystemInformation(
+            PROCESS_PATH,
+            (&raw mut query).cast(),
+            size_of::<ProcessPath>() as u32,
+            std::ptr::null_mut(),
+        )
+    })?;
+    text.truncate(usize::from(query.path.length) / 2);
+    Ok(String::from_utf16_lossy(&text))
 }
 
 pub fn command_line(process: HANDLE) -> io::Result<String> {

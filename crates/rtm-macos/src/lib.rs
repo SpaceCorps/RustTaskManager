@@ -20,7 +20,7 @@ pub use control::act;
 #[cfg(target_os = "macos")]
 mod backend {
     use crate::{disks, lsof, process, system};
-    use rtm_model::{Backend, Connection, RawSnapshot, Volume};
+    use rtm_model::{Backend, Connection, RawSnapshot, SystemInfo, Volume};
     use std::io;
 
     pub struct MacBackend {
@@ -42,6 +42,10 @@ mod backend {
             self.system.sample(out)?;
             disks::sample(&mut out.disks);
             self.processes.sample(&mut out.processes)
+        }
+
+        fn info(&mut self) -> SystemInfo {
+            system::info()
         }
 
         fn volumes(&mut self) -> Vec<Volume> {

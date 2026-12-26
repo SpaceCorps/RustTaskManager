@@ -4,7 +4,7 @@ mod snapshot;
 
 pub use snapshot::{Device, Process, Snapshot, percent, total};
 
-use std::{fmt, io, net::SocketAddr, sync::Arc};
+use std::{fmt, io, net::SocketAddr, sync::Arc, time::SystemTime};
 
 pub type Pid = u32;
 
@@ -43,10 +43,26 @@ impl ProcessState {
 /// Text that stays the same while a process lives, read once and shared.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct ProcessText {
+    /// The name of the program file.
     pub name: String,
+    /// What the program calls itself, such as "Microsoft Edge". Often empty.
+    pub description: String,
+    /// The program file. Empty when access is denied.
+    pub path: String,
     /// Command line, or the executable path when the command line is hidden.
     pub command: String,
     pub user: String,
+}
+
+impl ProcessText {
+    /// The friendliest name there is.
+    pub fn title(&self) -> &str {
+        if self.description.is_empty() {
+            &self.name
+        } else {
+            &self.description
+        }
+    }
 }
 
 /// Counters for one process, as the operating system reports them.
@@ -79,6 +95,10 @@ pub struct Memory {
     pub used: u64,
     pub swap_total: u64,
     pub swap_used: u64,
+    /// Files that the system keeps in memory, and drops when apps need room.
+    pub cached: u64,
+    /// Memory promised to programs, and the most that can be promised.
+    pub committed: Option<(u64, u64)>,
 }
 
 /// A device with two byte counters: read and write, or received and sent.
@@ -87,6 +107,8 @@ pub struct RawDevice {
     pub name: Arc<str>,
     pub input: u64,
     pub output: u64,
+    /// Time with at least one request running. Only disks tell this.
+    pub busy_ns: Option<u64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -94,6 +116,16 @@ pub struct Volume {
     pub mount: String,
     pub total: u64,
     pub free: u64,
+}
+
+/// Facts about the computer that stay the same while it runs.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SystemInfo {
+    pub cpu_name: String,
+    /// Physical cores. A core can have several logical CPUs.
+    pub cores: Option<u32>,
+    pub base_mhz: Option<u32>,
+    pub booted: Option<SystemTime>,
 }
 
 /// One reading of the whole system. Backends refill the same value, so its
@@ -239,6 +271,7 @@ impl From<io::Error> for ActionError {
 pub trait Backend: Send {
     /// Refills `out` with the current counters.
     fn sample(&mut self, out: &mut RawSnapshot) -> io::Result<()>;
+    fn info(&mut self) -> SystemInfo;
     /// Local file systems. Slower than `sample`, so call it rarely.
     fn volumes(&mut self) -> Vec<Volume>;
     /// Open TCP and UDP sockets. Slower than `sample`, so call it on demand.

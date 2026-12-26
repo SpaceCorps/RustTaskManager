@@ -1,8 +1,8 @@
 # Releasing
 
 1. Set the new `version` in `Cargo.toml` and run `cargo check`, so `Cargo.lock` follows.
-2. Push a tag with the same version, such as `v0.1.0`. `.github/workflows/release.yml` builds everything and creates a **draft** release.
-3. Try the installers, then publish the draft. The steps below need its public links.
+2. Open **Actions > Release** on GitHub and select **Run workflow**, or push a tag with the same version, such as `v0.1.0`. This builds everything and creates a **draft** release.
+3. Try the installers, then publish the draft, which also creates the tag. The steps below need its public links.
 
 | System | Files |
 |---|---|

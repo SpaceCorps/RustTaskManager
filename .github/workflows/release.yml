@@ -1,12 +1,18 @@
 name: Release
 
-# Builds everything that people can download, and creates a draft release. Start
-# it with the button "Run workflow" on GitHub, or push a tag such as v0.1.0.
-# Publishing the draft starts packages.yml.
+# Builds everything that people can download, publishes it, and sends it to
+# winget, Homebrew and the Microsoft Store. It starts with the button "Run
+# workflow" on GitHub, and when a push to main has a new version in Cargo.toml.
 on:
   workflow_dispatch:
+    inputs:
+      raise:
+        description: What to raise if the version in Cargo.toml is already out
+        type: choice
+        options: [patch, minor, major]
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [Cargo.toml]
 
 permissions:
   contents: read
@@ -14,7 +20,25 @@ permissions:
 concurrency: release
 
 jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAISE: ${{ inputs.raise }}
+        run: packaging/version.sh "$RAISE" >> "$GITHUB_OUTPUT"
+
   linux:
+    needs: version
+    if: needs.version.outputs.tag
     strategy:
       matrix:
         # The oldest image, because the programs need its version of glibc.
@@ -22,6 +46,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.commit }}
       - run: rustup update stable && rustup default stable
       - run: packaging/linux/build.sh dist
       - name: Install the package
@@ -34,6 +60,8 @@ jobs:
           path: dist/*
 
   windows:
+    needs: version
+    if: needs.version.outputs.tag
     strategy:
       matrix:
         include:
@@ -42,6 +70,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.commit }}
       - run: rustup update stable && rustup default stable && rustup target add ${{ matrix.target }}
       - run: cargo build --locked --release --target ${{ matrix.target }} -p rtm-gui -p rtm-cli
       - run: choco install nsis --yes --no-progress
@@ -79,6 +109,8 @@ jobs:
           path: msix/*
 
   macos:
+    needs: version
+    if: needs.version.outputs.tag
     runs-on: macos-26
     env:
       APPLE_CERTIFICATES: ${{ secrets.APPLE_CERTIFICATES }}
@@ -88,6 +120,8 @@ jobs:
       APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.commit }}
       - run: rustup update stable && rustup default stable
       # Without the secrets the app is not signed, and macOS warns about it.
       - if: env.APPLE_CERTIFICATES != ''
@@ -105,24 +139,20 @@ jobs:
           name: macos
           path: dist/*
 
-  draft:
-    needs: [linux, windows, macos]
+  publish:
+    needs: [version, linux, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+      COMMIT: ${{ needs.version.outputs.commit }}
+      MACOS_SIGNED: ${{ secrets.APPLE_CERTIFICATES != '' }}
     steps:
       - uses: actions/checkout@v7
-      - name: Read the version, which a tag has to match
-        run: |
-          tag="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          test "$GITHUB_REF_TYPE" != tag || test "$GITHUB_REF_NAME" = "$tag"
-          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
-            echo "::error::$tag is already published. Raise the version in Cargo.toml first."
-            exit 1
-          fi
-          echo "TAG=$tag" >> "$GITHUB_ENV"
+        with:
+          ref: ${{ needs.version.outputs.commit }}
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -132,13 +162,27 @@ jobs:
           mkdir store && mv dist/*.msix store
           (cd store && zip -0 ../dist/RustTaskManager-store.msixupload *.msix)
       - run: packaging/manifests.sh "$GITHUB_REPOSITORY" dist manifests
-        env:
-          MACOS_SIGNED: ${{ secrets.APPLE_CERTIFICATES != '' }}
       - run: tar -czf dist/package-manifests.tar.gz -C manifests .
       - run: (cd dist && sha256sum * > SHA256SUMS)
-      # A draft, so a person looks at it before anyone can download it.
-      # Publishing it creates the tag, if there is none yet.
+      # The files are uploaded to a draft first, so nobody sees half a release.
       - run: |
-          gh release delete "$TAG" --yes 2>/dev/null || true
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "RustTaskManager ${TAG#v}" \
-            --draft --generate-notes dist/*
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$draft" = false ]; then
+            echo "::error::$TAG is already published."
+            exit 1
+          elif [ "$draft" = true ]; then
+            gh release delete "$TAG" --yes
+          fi
+          packaging/notes.sh > notes.md
+          gh release create "$TAG" --target "$COMMIT" --title "RustTaskManager ${TAG#v}" \
+            --notes-file notes.md --generate-notes --latest dist/*
+
+  # A release that a workflow publishes starts no other workflow, so call it.
+  packages:
+    needs: [version, publish]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+    secrets: inherit

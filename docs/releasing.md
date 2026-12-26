@@ -1,8 +1,13 @@
 # Releasing
 
-1. Set the new `version` in `Cargo.toml` and run `cargo check`, so `Cargo.lock` follows. Push both.
-2. Open [Actions > Release](https://github.com/SpaceCorps/RustTaskManager/actions/workflows/release.yml) and select **Run workflow**. It builds every file, installs and starts the app on each system, and creates a **draft** release.
-3. Look at the draft and select **Publish release**. The download links in the README work at once, and `packages.yml` sends the release to winget, Homebrew and the Microsoft Store.
+Open [Actions > Release](https://github.com/SpaceCorps/RustTaskManager/actions/workflows/release.yml) and select **Run workflow**. That is all. It
+
+1. raises the version, if the current one is already out,
+2. builds every file, and installs and starts the app on each system,
+3. publishes the release, so the download links in the README work at once,
+4. sends it to winget, Homebrew and the Microsoft Store.
+
+It also starts when a push to `main` has a new `version` in `Cargo.toml`. If a build fails, nothing is published.
 
 | System | Files |
 |---|---|
@@ -12,19 +17,32 @@
 | Microsoft Store | `RustTaskManager-store.msixupload` |
 | winget and Homebrew | `package-manifests.tar.gz` |
 
-A part of `packages.yml` whose secrets are missing is skipped. To send a release again, or after a secret was added, run [Actions > Packages](https://github.com/SpaceCorps/RustTaskManager/actions/workflows/packages.yml) with its tag.
+A channel whose secrets are missing is skipped. To send a release again, or after a secret was added, run [Actions > Packages](https://github.com/SpaceCorps/RustTaskManager/actions/workflows/packages.yml) with its tag.
 
-## Set up once: winget and Homebrew
+## Homebrew
 
-1. Create a public repository `SpaceCorps/homebrew-tap` with a README. The name makes `brew` find it.
-2. Create a [classic token](https://github.com/settings/tokens/new?scopes=public_repo&description=RustTaskManager%20packages) with only the scope `public_repo`. winget's tool does not take the newer kind. The pull requests to winget come from the account that owns the token.
-3. Save it as the [Actions secret](https://github.com/SpaceCorps/RustTaskManager/settings/secrets/actions/new) `PACKAGES_TOKEN`.
+This repository is a Homebrew tap by itself: each release updates `Casks/rust-task-manager.rb`. It needs no setup.
 
-The first pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) asks its author to accept Microsoft's contributor agreement in a comment. A moderator checks a new package by hand. After that these work:
+```console
+$ brew tap spacecorps/rusttaskmanager https://github.com/SpaceCorps/RustTaskManager
+$ brew install --cask spacecorps/rusttaskmanager/rust-task-manager
+```
+
+For one command instead of two, create a public repository `SpaceCorps/homebrew-tap` with a README, and save the token below. Each release then updates that repository too:
+
+```console
+$ brew install --cask spacecorps/tap/rust-task-manager
+```
+
+## Set up once: winget
+
+1. Create a [classic token](https://github.com/settings/tokens/new?scopes=public_repo&description=RustTaskManager%20packages) with only the scope `public_repo`. winget's tool does not take the newer kind. The pull requests to winget come from the account that owns the token.
+2. Save it as the [Actions secret](https://github.com/SpaceCorps/RustTaskManager/settings/secrets/actions/new) `PACKAGES_TOKEN`.
+
+The first pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) asks its author to accept Microsoft's contributor agreement in a comment. A moderator checks a new package by hand. After that this works:
 
 ```console
 > winget install SpaceCorps.RustTaskManager
-$ brew install --cask spacecorps/tap/rust-task-manager
 ```
 
 ## Set up once: Microsoft Store

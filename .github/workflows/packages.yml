@@ -2,9 +2,13 @@ name: Packages
 
 # Sends a published release to winget, Homebrew and the Microsoft Store. A part
 # without its secrets is skipped. docs/releasing.md says how to get them.
+# release.yml calls this. The button "Run workflow" sends a release again.
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       tag:
@@ -19,11 +23,10 @@ concurrency: packages
 env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
-  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+  TAG: ${{ inputs.tag }}
 
 jobs:
   winget:
-    if: ${{ !github.event.release.prerelease }}
     runs-on: windows-2025
     env:
       WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
@@ -42,34 +45,38 @@ jobs:
           Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
           ./wingetcreate.exe submit --no-open --prtitle "SpaceCorps.RustTaskManager $($env:TAG.TrimStart('v'))" $folder
 
+  # This repository is a tap by itself. With PACKAGES_TOKEN the app also goes to
+  # the repository homebrew-tap, which has a shorter command.
   homebrew:
-    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     env:
       TAP: ${{ github.repository_owner }}/homebrew-tap
       TAP_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: |
+          gh release download "$TAG" --pattern package-manifests.tar.gz --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/package-manifests.tar.gz" -C "$RUNNER_TEMP"
+          packaging/tap.sh "$RUNNER_TEMP/homebrew" . "RustTaskManager ${TAG#v} for Homebrew"
       - if: env.TAP_TOKEN == ''
-        run: echo "::notice title=Homebrew::Skipped, because the secret PACKAGES_TOKEN is missing."
+        run: echo "::notice title=homebrew-tap::Skipped, because the secret PACKAGES_TOKEN is missing."
       - if: env.TAP_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
         run: |
-          gh release download "$TAG" --pattern package-manifests.tar.gz
-          tar -xzf package-manifests.tar.gz
-          export GH_TOKEN="$TAP_TOKEN"
+          if ! gh repo view "$TAP" > /dev/null; then
+            echo "::notice title=homebrew-tap::Skipped, because there is no repository $TAP."
+            exit 0
+          fi
           gh auth setup-git
-          git clone "https://github.com/$TAP" tap
-          mkdir -p tap/Casks
-          cp homebrew/Casks/* tap/Casks/
-          cd tap
-          git add --all
-          git diff --cached --quiet && exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --message "RustTaskManager ${TAG#v}"
-          git push origin HEAD
+          git clone "https://github.com/$TAP" "$RUNNER_TEMP/tap"
+          packaging/tap.sh "$RUNNER_TEMP/homebrew" "$RUNNER_TEMP/tap" "RustTaskManager ${TAG#v}"
 
   store:
-    if: ${{ !github.event.release.prerelease }}
     runs-on: windows-2025
     env:
       STORE_PRODUCT: ${{ vars.STORE_PRODUCT }}

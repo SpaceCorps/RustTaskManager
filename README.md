@@ -30,7 +30,14 @@ Not there yet: GPU use, network use of each process, startup programs, services 
 | macOS | [Disk image](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-macos.dmg) · [Installer](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-macos.pkg), both for Apple silicon and Intel |
 | Linux | [DEB for x64](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-amd64.deb) · [DEB for Arm](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-arm64.deb) · [TAR x64](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-amd64.tar.gz) · [TAR Arm](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-arm64.tar.gz) |
 
-winget, Homebrew and the Microsoft Store will follow. Every file is built by [GitHub Actions](.github/workflows/release.yml) from this source, and `SHA256SUMS` in each [release](https://github.com/SpaceCorps/RustTaskManager/releases) has the checksums.
+Or with Homebrew:
+
+```console
+$ brew tap spacecorps/rusttaskmanager https://github.com/SpaceCorps/RustTaskManager
+$ brew install --cask spacecorps/rusttaskmanager/rust-task-manager
+```
+
+winget and the Microsoft Store will follow. Every file is built by [GitHub Actions](.github/workflows/release.yml) from this source, and `SHA256SUMS` in each [release](https://github.com/SpaceCorps/RustTaskManager/releases) has the checksums.
 
 ## Command line
 

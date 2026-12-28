@@ -54,7 +54,8 @@ struct Owned(CFTypeRef);
 
 impl Owned {
     fn new(value: CFTypeRef) -> Option<Self> {
-        (!value.is_null()).then_some(Self(value))
+        // Not `then_some`: it would make, and so release, an `Owned` of null.
+        (!value.is_null()).then(|| Self(value))
     }
 
     fn text(text: &CStr) -> Option<Self> {
@@ -170,5 +171,16 @@ fn disk_name(driver: &Object) -> Option<String> {
                 .to_string_lossy()
                 .into_owned()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn null_is_not_released() {
+        // An empty card reader has a driver, but no media and so no name.
+        assert!(Owned::new(std::ptr::null()).is_none());
     }
 }

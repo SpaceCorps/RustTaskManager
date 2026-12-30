@@ -1,0 +1,16 @@
+[package]
+name = "rtm-rates-tests"
+description = "Tests of rtm-rates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rtm-model.workspace = true
+rtm-rates.workspace = true

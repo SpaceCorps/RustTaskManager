@@ -30,6 +30,19 @@ pub fn peak(tracks: &[&[f32]]) -> f32 {
         .fold(0.0, |peak, (_, max)| peak.max(max))
 }
 
+/// How many charts to put beside each other, in a grid that is a bit wider than
+/// high, and full if possible: 4 by 3 for 12.
+pub fn grid_columns(count: usize) -> usize {
+    let ideal = (count as f32 * 1.4).sqrt();
+    let away = |columns: usize| (columns as f32 - ideal).abs();
+    (1..=count)
+        .filter(|&columns| count.is_multiple_of(columns))
+        .min_by(|&a, &b| away(a).total_cmp(&away(b)))
+        .filter(|&columns| away(columns) < ideal * 0.5)
+        .unwrap_or(ideal.round() as usize)
+        .max(1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

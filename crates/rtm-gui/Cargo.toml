@@ -16,13 +16,14 @@ name = "rust-task-manager"
 path = "src/main.rs"
 
 [dependencies]
-egui_extras.workspace = true
-rtm-icons.workspace = true
 rtm-engine.workspace = true
+rtm-history.workspace = true
+rtm-icons.workspace = true
 rtm-model.workspace = true
 rtm-platform.workspace = true
 rtm-simd.workspace = true
-rtm-view.workspace = true
+rtm-source.workspace = true
+rtm-ui.workspace = true
 rustc-hash.workspace = true
 
 # OpenGL starts fastest and uses the least memory on Linux. Windows and macOS

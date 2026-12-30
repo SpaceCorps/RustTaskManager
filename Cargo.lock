@@ -2772,6 +2772,7 @@ dependencies = [
  "rtm-platform",
  "rtm-simd",
  "rtm-view",
+ "rtm-wire",
  "rustc-hash 2.1.5",
  "serde_json",
 ]
@@ -2780,9 +2781,32 @@ dependencies = [
 name = "rtm-engine"
 version = "0.1.0"
 dependencies = [
+ "rtm-history",
  "rtm-model",
  "rtm-platform",
- "rustc-hash 2.1.5",
+ "rtm-rates",
+ "rtm-source",
+]
+
+[[package]]
+name = "rtm-feed"
+version = "0.1.0"
+dependencies = [
+ "rtm-history",
+ "rtm-model",
+ "rtm-rates",
+ "rtm-source",
+ "rtm-wire",
+]
+
+[[package]]
+name = "rtm-feed-tests"
+version = "0.1.0"
+dependencies = [
+ "rtm-feed",
+ "rtm-model",
+ "rtm-source",
+ "rtm-wire",
 ]
 
 [[package]]
@@ -2790,17 +2814,33 @@ name = "rtm-gui"
 version = "0.1.0"
 dependencies = [
  "eframe",
- "egui_extras",
  "raw-window-handle",
  "rtm-engine",
+ "rtm-history",
  "rtm-icons",
  "rtm-model",
  "rtm-platform",
  "rtm-simd",
- "rtm-view",
+ "rtm-source",
+ "rtm-ui",
  "rustc-hash 2.1.5",
  "windows-sys 0.101.0",
  "winresource",
+]
+
+[[package]]
+name = "rtm-history"
+version = "0.1.0"
+dependencies = [
+ "rtm-model",
+]
+
+[[package]]
+name = "rtm-history-tests"
+version = "0.1.0"
+dependencies = [
+ "rtm-history",
+ "rtm-model",
 ]
 
 [[package]]
@@ -2845,8 +2885,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtm-rates"
+version = "0.1.0"
+dependencies = [
+ "rtm-model",
+ "rustc-hash 2.1.5",
+]
+
+[[package]]
+name = "rtm-rates-tests"
+version = "0.1.0"
+dependencies = [
+ "rtm-model",
+ "rtm-rates",
+]
+
+[[package]]
 name = "rtm-simd"
 version = "0.1.0"
+
+[[package]]
+name = "rtm-source"
+version = "0.1.0"
+dependencies = [
+ "rtm-history",
+ "rtm-model",
+]
+
+[[package]]
+name = "rtm-ui"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "egui_extras",
+ "rtm-history",
+ "rtm-model",
+ "rtm-simd",
+ "rtm-source",
+ "rtm-view",
+ "rustc-hash 2.1.5",
+]
 
 [[package]]
 name = "rtm-view"
@@ -2858,6 +2936,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtm-view-tests"
+version = "0.1.0"
+dependencies = [
+ "rtm-view",
+]
+
+[[package]]
+name = "rtm-web"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "rtm-feed",
+ "rtm-ui",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "rtm-windows"
 version = "0.1.0"
 dependencies = [
@@ -2865,6 +2963,23 @@ dependencies = [
  "rustc-hash 2.1.5",
  "windows-link 0.2.1",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "rtm-wire"
+version = "0.1.0"
+dependencies = [
+ "rtm-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rtm-wire-tests"
+version = "0.1.0"
+dependencies = [
+ "rtm-model",
+ "rtm-wire",
 ]
 
 [[package]]

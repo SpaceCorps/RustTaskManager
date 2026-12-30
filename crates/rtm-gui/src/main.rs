@@ -3,24 +3,14 @@
 // Without this, Windows opens a console next to the window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod actions;
-mod app;
-mod chart;
-mod fonts;
-mod glyph;
-mod history;
 mod icons;
-mod list;
-mod performance;
-mod ports;
-mod settings;
-mod start;
-mod theme;
-mod widgets;
+mod source;
+mod system_fonts;
 mod window;
 
 use eframe::{NativeOptions, egui};
 use rtm_engine::Monitor;
+use rtm_ui::{App, NAME, fonts, theme};
 use std::{
     process::ExitCode,
     sync::{
@@ -29,7 +19,31 @@ use std::{
     },
 };
 
-const NAME: &str = "RustTaskManager";
+/// The pages in a window of this system.
+struct Desktop {
+    app: App,
+    hidden: Arc<AtomicBool>,
+    title_bar: window::TitleBar,
+}
+
+impl eframe::App for Desktop {
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.app
+            .save(&mut |key, value| storage.set_string(key, value));
+    }
+
+    /// The size of the window is kept, but not which menu was open.
+    fn persist_egui_memory(&self) -> bool {
+        false
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.title_bar.update(frame, ui.visuals().dark_mode);
+        let minimized = ui.input(|input| input.viewport().minimized == Some(true));
+        self.hidden.store(minimized, Ordering::Relaxed);
+        self.app.ui(ui);
+    }
+}
 
 fn main() -> ExitCode {
     let result = open(NativeOptions::default());
@@ -72,18 +86,31 @@ fn open(mut options: NativeOptions) -> eframe::Result {
         NAME,
         options,
         Box::new(|creation| {
-            fonts::install(&creation.egui_ctx);
-            theme::install(&creation.egui_ctx);
             let context = creation.egui_ctx.clone();
+            let [regular, semibold] = system_fonts::read();
+            fonts::install(&context, regular, semibold);
+            theme::install(&context);
             let hidden = Arc::new(AtomicBool::new(false));
             let is_hidden = Arc::clone(&hidden);
+            let repaint = context.clone();
             let monitor = Monitor::start(move || {
                 // Keep the history while the window is minimized, but draw nothing.
                 if !is_hidden.load(Ordering::Relaxed) {
-                    context.request_repaint();
+                    repaint.request_repaint();
                 }
             })?;
-            Ok(Box::new(app::App::new(creation, monitor, hidden)))
+            let saved = |key: &str| creation.storage.and_then(|storage| storage.get_string(key));
+            let app = App::new(
+                &context,
+                Box::new(source::Local(monitor)),
+                Box::new(icons::Icons::new(&context)),
+                &saved,
+            );
+            Ok(Box::new(Desktop {
+                app,
+                hidden,
+                title_bar: window::TitleBar::default(),
+            }))
         }),
     )
 }

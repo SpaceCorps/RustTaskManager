@@ -2,6 +2,7 @@
 
 mod bench;
 mod json;
+mod reading;
 mod table;
 mod top;
 
@@ -60,6 +61,12 @@ enum Command {
         /// Print JSON
         #[arg(long)]
         json: bool,
+    },
+    /// Print the raw counters once, as JSON for another program to compare
+    Reading {
+        /// Also list the open ports and connections
+        #[arg(long)]
+        ports: bool,
     },
     /// Ask processes to exit
     Kill {
@@ -225,6 +232,7 @@ fn run(command: Command) -> Result<ExitCode> {
                 print(&table.to_string())?;
             }
         }
+        Command::Reading { ports } => print(&reading::read(ports)?)?,
         Command::Kill { pids, force, tree } => return kill(&pids, force, tree),
         Command::Bench => print(&bench::run()?)?,
     }

@@ -89,11 +89,26 @@ $ cargo test --workspace
 | `rtm-simd` | Search and chart loops for each instruction set |
 | `rtm-linux`, `rtm-windows`, `rtm-macos` | Read and control processes on one system |
 | `rtm-platform` | Picks one of those three, and protects vital processes |
-| `rtm-engine` | Turns counters into rates, keeps the history, runs in the background |
+| `rtm-rates`, `rtm-history` | Turn counters into rates, and keep the last hour |
+| `rtm-engine` | Reads this computer in the background |
 | `rtm-icons` | Finds the icon of a program |
 | `rtm-view` | Sorting, filtering, trees and number formats, without a UI toolkit |
-| `rtm-gui` | The desktop app, `rust-task-manager` |
+| `rtm-source` | What the interface asks of the computer it shows |
+| `rtm-ui` | The pages of the app, for any computer and any window |
+| `rtm-gui` | The desktop app, `rust-task-manager`: those pages for this computer |
+| `rtm-wire` | One reading of a computer as JSON, as `rtm reading` prints it |
+| `rtm-feed` | A computer that is read somewhere else, from those readings |
+| `rtm-web` | The pages as WebAssembly, for a web page |
 | `rtm-cli` | The command line tool, `rtm` |
+
+Tests of the newer crates are in `tests/`, in crates of their own.
+
+## In a web page
+
+`rtm-web` is the same interface compiled to WebAssembly. The page around it fetches the output of `rtm reading` from the
+computer to show, however it can, and hands it over; [Open Runner](https://github.com/SpaceCorps/open-runner) does this.
+Nothing can be ended, reprioritized or started there, so those commands are grey. `packaging/web/build.sh` builds it.
+It carries Noto Sans ([OFL 1.1](crates/rtm-web/fonts/OFL.txt)), as a browser lets no page read its fonts.
 
 To support another system, implement `Backend` from `rtm-model` in a new crate and add it to `rtm-platform`.
 

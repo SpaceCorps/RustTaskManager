@@ -1,0 +1,16 @@
+[package]
+name = "rtm-rates"
+description = "Turns two readings of counters into rates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rtm-model.workspace = true
+rustc-hash.workspace = true

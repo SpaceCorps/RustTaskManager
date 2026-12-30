@@ -1,7 +1,7 @@
 //! Loads the icons of programs in the background and keeps them.
 
 use eframe::{
-    egui::{ColorImage, Context, TextureHandle, TextureOptions, Ui, load::SizedTexture},
+    egui::{ColorImage, Context, TextureHandle, TextureOptions, load::SizedTexture},
     icon_data::from_png_bytes,
 };
 use rtm_icons::Icon;
@@ -41,17 +41,18 @@ impl Icons {
             loaded,
         }
     }
+}
 
-    /// Takes over what has been loaded since the last frame.
-    pub fn update(&mut self, ui: &Ui) {
+impl rtm_ui::Icons for Icons {
+    fn update(&mut self, context: &Context) {
         for (path, image) in self.loaded.try_iter() {
             let options = TextureOptions::LINEAR.with_mipmap_mode(None);
-            let texture = ui.ctx().load_texture(&path, image, options);
+            let texture = context.load_texture(&path, image, options);
             self.known.insert(path, Some(texture));
         }
     }
 
-    pub fn get(&mut self, path: &str) -> Option<SizedTexture> {
+    fn get(&mut self, path: &str) -> Option<SizedTexture> {
         if path.is_empty() {
             return None;
         }

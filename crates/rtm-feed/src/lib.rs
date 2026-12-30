@@ -114,10 +114,13 @@ impl Feed {
     /// Asking takes the wish to read now, so it is answered once.
     pub fn wanted(&self) -> Wanted {
         let settings = self.0.settings.get();
-        // Rates need two readings, so the second one comes soon.
-        let first = self.0.state.borrow().history.moments.is_empty();
+        // Rates need two readings, so the second one comes soon. A computer
+        // that does not answer is not asked faster.
+        let state = self.0.state.borrow();
+        let second =
+            state.snapshot.is_some() && state.history.moments.is_empty() && state.error.is_none();
         Wanted {
-            interval: if first {
+            interval: if second {
                 Duration::from_millis(500)
             } else {
                 settings.interval

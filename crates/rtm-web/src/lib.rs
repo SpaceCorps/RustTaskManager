@@ -20,6 +20,8 @@ const BOLD: &[u8] = include_bytes!("../fonts/NotoSans-Bold.ttf");
 
 struct Web {
     app: App,
+    /// Text that the page has to put on the clipboard.
+    copied: Rc<RefCell<Option<String>>>,
 }
 
 impl eframe::App for Web {
@@ -34,6 +36,19 @@ impl eframe::App for Web {
 
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
         self.app.ui(ui);
+        // A browser offers its clipboard only to pages that came over https.
+        // Elsewhere the page has to copy in its own way.
+        if web_sys::window().is_some_and(|window| !window.is_secure_context()) {
+            ui.ctx().output_mut(|output| {
+                output.commands.retain(|command| match command {
+                    egui::OutputCommand::CopyText(text) => {
+                        *self.copied.borrow_mut() = Some(text.clone());
+                        false
+                    }
+                    _ => true,
+                });
+            });
+        }
     }
 }
 
@@ -41,6 +56,7 @@ impl eframe::App for Web {
 pub struct TaskManager {
     feed: Feed,
     context: Rc<RefCell<Option<egui::Context>>>,
+    copied: Rc<RefCell<Option<String>>>,
     runner: eframe::WebRunner,
 }
 
@@ -63,7 +79,9 @@ impl TaskManager {
         let feed = Feed::new(clock);
         let context = Rc::new(RefCell::new(None));
         let runner = eframe::WebRunner::new();
+        let copied = Rc::new(RefCell::new(None));
         let (for_app, keep) = (feed.clone(), Rc::clone(&context));
+        let for_copies = Rc::clone(&copied);
         runner
             .start(
                 canvas,
@@ -77,13 +95,17 @@ impl TaskManager {
                         |key: &str| creation.storage.and_then(|storage| storage.get_string(key));
                     let app = App::new(&context, Box::new(for_app), Box::new(NoIcons), &saved);
                     *keep.borrow_mut() = Some(context);
-                    Ok(Box::new(Web { app }))
+                    Ok(Box::new(Web {
+                        app,
+                        copied: for_copies,
+                    }))
                 }),
             )
             .await?;
         Ok(Self {
             feed,
             context,
+            copied,
             runner,
         })
     }
@@ -117,6 +139,12 @@ impl TaskManager {
             "now": wanted.now,
         })
         .to_string()
+    }
+
+    /// Text that the person asked to copy and that the app could not put on
+    /// the clipboard itself, which is so without https.
+    pub fn copied(&self) -> Option<String> {
+        self.copied.borrow_mut().take()
     }
 
     /// Why the app stopped, if it did.

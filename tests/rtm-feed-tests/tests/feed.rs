@@ -74,9 +74,13 @@ fn a_bad_reading_says_why_and_keeps_the_last_one() {
 fn the_page_is_told_what_to_read() {
     let feed = Feed::new(|| Duration::ZERO);
     feed.start_at(Duration::from_secs(2));
+    assert_eq!(feed.wanted().interval, Duration::from_secs(2));
+    feed.reading(&reading(1, 0));
     // The second reading comes soon, so rates show fast.
     assert_eq!(feed.wanted().interval, Duration::from_millis(500));
-    feed.reading(&reading(1, 0));
+    // A computer that stops answering is not asked faster.
+    feed.failed("gone".into());
+    assert_eq!(feed.wanted().interval, Duration::from_secs(2));
     feed.reading(&reading(2, 0));
     assert_eq!(feed.wanted().interval, Duration::from_secs(2));
     assert!(!feed.wanted().now);

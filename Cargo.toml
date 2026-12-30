@@ -62,3 +62,5 @@ strip = true
 [profile.web]
 inherits = "release"
 opt-level = "s"
+# wasm-bindgen reads what the features are from what stripping would remove.
+strip = false

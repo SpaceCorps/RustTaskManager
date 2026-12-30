@@ -23,5 +23,6 @@ rtm-model.workspace = true
 rtm-platform.workspace = true
 rtm-simd.workspace = true
 rtm-view.workspace = true
+rtm-wire.workspace = true
 rustc-hash.workspace = true
 serde_json.workspace = true

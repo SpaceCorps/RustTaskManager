@@ -1,0 +1,15 @@
+[package]
+name = "rtm-view-tests"
+description = "Tests of rtm-view"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rtm-view.workspace = true

@@ -1,0 +1,18 @@
+[package]
+name = "rtm-feed-tests"
+description = "Tests of rtm-feed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rtm-feed.workspace = true
+rtm-model.workspace = true
+rtm-source.workspace = true
+rtm-wire.workspace = true

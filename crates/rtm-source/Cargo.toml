@@ -1,0 +1,16 @@
+[package]
+name = "rtm-source"
+description = "What the user interface asks of the computer it shows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rtm-model.workspace = true
+rtm-history.workspace = true

@@ -1,7 +1,7 @@
 //! Gives the title bar of Windows 11 the color of the app.
 
-use crate::theme;
 use eframe::Frame;
+use rtm_ui::theme;
 
 #[derive(Default)]
 pub struct TitleBar {

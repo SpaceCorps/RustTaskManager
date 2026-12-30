@@ -1,0 +1,22 @@
+[package]
+name = "rtm-ui"
+description = "The pages of the task manager, for any computer and any window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+egui.workspace = true
+egui_extras.workspace = true
+rtm-history.workspace = true
+rtm-model.workspace = true
+rtm-simd.workspace = true
+rtm-source.workspace = true
+rtm-view.workspace = true
+rustc-hash.workspace = true

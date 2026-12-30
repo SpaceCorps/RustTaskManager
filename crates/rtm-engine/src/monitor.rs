@@ -1,5 +1,7 @@
-use crate::{History, Sampler};
-use rtm_model::{Connection, Snapshot, SystemInfo, Volume};
+use crate::Sampler;
+use rtm_history::History;
+use rtm_model::{Snapshot, SystemInfo, Volume};
+use rtm_source::{Settings, Sockets};
 use std::{
     io,
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
@@ -12,32 +14,6 @@ const VOLUME_INTERVAL: Duration = Duration::from_secs(10);
 const SOCKET_INTERVAL: Duration = Duration::from_secs(2);
 /// Rates need two samples, so take the second one soon after the start.
 const FIRST_INTERVAL: Duration = Duration::from_millis(250);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Settings {
-    pub interval: Duration,
-    pub paused: bool,
-    /// Whether somebody looks at the sockets. Listing them is slow.
-    pub sockets: bool,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            interval: Duration::from_secs(1),
-            paused: false,
-            sockets: false,
-        }
-    }
-}
-
-/// The answer to the latest socket listing.
-#[derive(Clone, Debug, Default)]
-pub struct Sockets {
-    /// `None` until the first listing is done.
-    pub list: Option<Arc<[Connection]>>,
-    pub error: Option<String>,
-}
 
 #[derive(Default)]
 struct State {

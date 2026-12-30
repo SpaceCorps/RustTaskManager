@@ -1,6 +1,6 @@
 [package]
 name = "rtm-engine"
-description = "Turns raw counters into rates and keeps the history"
+description = "Reads the system in the background"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,8 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
+rtm-history.workspace = true
 rtm-model.workspace = true
 rtm-platform.workspace = true
-rustc-hash.workspace = true
+rtm-rates.workspace = true
+rtm-source.workspace = true

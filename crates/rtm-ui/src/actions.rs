@@ -6,7 +6,7 @@ use egui::{Align2, Area, Button, Frame, Id, Key, Modal, Order, RichText, Sense, 
 use rtm_model::{Action, Priority, Process, ProcessKey, ProcessState, Snapshot};
 use rtm_source::{Control, Member, Os, Source, Tally};
 use rtm_view::descendants;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Why the commands are grey when the computer can only be looked at.
 pub const READ_ONLY: &str = "This view of the computer is read only";
@@ -23,7 +23,9 @@ struct Question {
 struct Notice {
     text: String,
     failed: bool,
-    since: Instant,
+    /// When it was first shown, by the clock of `egui`. The clock of `std`
+    /// panics in a web page.
+    since: Option<f64>,
 }
 
 impl Notice {
@@ -31,7 +33,7 @@ impl Notice {
         Self {
             text,
             failed,
-            since: Instant::now(),
+            since: None,
         }
     }
 }
@@ -177,10 +179,11 @@ impl Actions {
 
     /// Shows the result of the last action at the bottom for a moment.
     pub fn notice(&mut self, ui: &Ui) {
-        let Some(notice) = &self.notice else {
+        let Some(notice) = &mut self.notice else {
             return;
         };
-        let age = notice.since.elapsed();
+        let now = ui.input(|input| input.time);
+        let age = Duration::from_secs_f64((now - *notice.since.get_or_insert(now)).max(0.0));
         if age >= NOTICE {
             self.notice = None;
             return;

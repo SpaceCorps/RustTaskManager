@@ -194,3 +194,16 @@ fn vital_processes_and_other_actions_are_never_asked() {
     assert!(tally.failure.is_some());
     assert!(feed.ending().is_none());
 }
+
+#[test]
+fn a_protected_process_among_others_is_still_reported() {
+    let feed = family();
+    let control = feed.control().unwrap();
+    let members = [member(10, 1), member(4, 1)];
+    assert_eq!(control.act_all("app", &members, Action::Kill), None);
+    assert!(!feed.ending().unwrap().contains(r#""pid":4"#));
+    feed.ended(1, r#"{"results":[{"pid":10,"outcome":"done"}]}"#);
+    let tally = report(&feed);
+    assert_eq!(tally.done, 1);
+    assert!(tally.failure.unwrap().contains("protected"));
+}

@@ -45,6 +45,8 @@ struct Asked {
     name: String,
     action: Action,
     processes: Vec<ProcessKey>,
+    /// Why some of the processes were left out, if any were.
+    refused: Option<String>,
 }
 
 #[derive(Default)]
@@ -189,7 +191,8 @@ impl Feed {
         };
         let asked = ends.open.remove(at);
         ends.queued.retain(|&queued| queued != id);
-        let tally = tally(&asked.processes);
+        let mut tally = tally(&asked.processes);
+        tally.failure = tally.failure.or(asked.refused);
         ends.reports.push_back(Report {
             name: asked.name,
             action: asked.action,
@@ -333,6 +336,7 @@ impl Control for Feed {
             name: name.to_owned(),
             action,
             processes,
+            refused: tally.failure,
         });
         None
     }

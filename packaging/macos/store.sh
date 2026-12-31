@@ -13,23 +13,16 @@ app="$work/RustTaskManager.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 export MACOSX_DEPLOYMENT_TARGET=11.0
 target=${CARGO_TARGET_DIR:-target}
-arches=(aarch64 x86_64)
-if [[ -n ${MAS_TEST_ARCH:-} ]]; then
-  [[ -z ${MAS_APPLICATION:-} && -z ${MAS_INSTALLER:-} && -z ${MAS_PROFILE:-} ]]
-  case $MAS_TEST_ARCH in
-    x86_64) arches=(x86_64) ;;
-    arm64) arches=(aarch64) ;;
-    *) exit 2 ;;
-  esac
-fi
-for arch in "${arches[@]}"; do
-  rustup target add "$arch-apple-darwin"
-  cargo build --locked --release --target "$arch-apple-darwin" -p rtm-gui --features store
-done
 bin="$app/Contents/MacOS/rust-task-manager"
-if [[ -n ${MAS_TEST_ARCH:-} ]]; then
-  cp "$target/${arches[0]}-apple-darwin/release/rust-task-manager" "$bin"
+if [[ ${MAS_NATIVE_TEST:-} == 1 ]]; then
+  [[ -z ${MAS_APPLICATION:-} && -z ${MAS_INSTALLER:-} && -z ${MAS_PROFILE:-} ]]
+  cargo build --locked --release -p rtm-gui --features store
+  cp "$target/release/rust-task-manager" "$bin"
 else
+  for arch in aarch64 x86_64; do
+    rustup target add "$arch-apple-darwin"
+    cargo build --locked --release --target "$arch-apple-darwin" -p rtm-gui --features store
+  done
   lipo -create -output "$bin" "$target"/{aarch64,x86_64}-apple-darwin/release/rust-task-manager
   lipo -verify_arch x86_64 arm64 "$bin"
 fi

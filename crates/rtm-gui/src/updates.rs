@@ -62,8 +62,13 @@ fn latest(data: &[u8], current: &Version) -> Result<Option<Version>, &'static st
 }
 
 fn get(url: &str, limit: u64) -> Result<Vec<u8>, &'static str> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::NativeTls)
+        .root_certs(RootCerts::PlatformVerifier)
+        .build();
     let config = ureq::Agent::config_builder()
+        .tls_config(tls)
         .https_only(true)
         .user_agent("RustTaskManager")
         .timeout_global(Some(Duration::from_secs(60)))

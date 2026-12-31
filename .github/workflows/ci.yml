@@ -62,17 +62,18 @@ jobs:
       - name: Test the sandboxed Mac App Store app
         if: runner.os == 'macOS'
         run: |
-          MAS_TEST_ARCH=$(uname -m) bash packaging/macos/store.sh "$RUNNER_TEMP/store"
+          MAS_NATIVE_TEST=1 bash packaging/macos/store.sh "$RUNNER_TEMP/store"
           app="$RUNNER_TEMP/store/RustTaskManager.app"
           codesign -d --entitlements - "$app" > "$RUNNER_TEMP/entitlements.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")" = true
           "$app/Contents/MacOS/rust-task-manager" & pid=$!
           sleep 12
+          screencapture -x window-store.png || true
           kill "$pid"
       - uses: actions/upload-artifact@v7
         if: always() && runner.os != 'Linux'
         with:
           name: window-${{ matrix.os }}
-          path: window.png
+          path: window*.png
           if-no-files-found: ignore
           retention-days: 7

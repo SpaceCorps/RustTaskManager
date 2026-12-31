@@ -13,7 +13,7 @@ case "${MACOS:-}" in
 esac
 
 cat <<EOF
-**Windows updates** — If you have 0.1.0, close RustTaskManager and run the matching setup once. Starting with 0.1.1, the app checks GitHub daily for new releases. Use **Settings → About** to check now or turn daily checks off.
+**Windows updates** — If you have 0.1.0, close Rust Task Manager and run the matching setup once. Starting with 0.1.1, the app checks GitHub daily for new releases. Use **Settings → About** to check now or turn daily checks off.
 
 - **Windows:** \`RustTaskManager-windows-x64-setup.exe\` for Intel and AMD, \`RustTaskManager-windows-arm64-setup.exe\` for Arm. The installer is unsigned. Verify its SHA-256 against \`SHA256SUMS\` before running it.
 - **macOS:** $macos

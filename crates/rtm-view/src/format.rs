@@ -52,6 +52,14 @@ pub fn clock(time: Duration) -> String {
     )
 }
 
+pub fn celsius(degrees: f32) -> String {
+    format!("{degrees:.0} \u{b0}C")
+}
+
+pub fn watts(watts: f32) -> String {
+    format!("{watts:.1} W")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

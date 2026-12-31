@@ -14,6 +14,7 @@ authors = ["SpaceCorps Technology"]
 rtm-model = { path = "crates/rtm-model" }
 rtm-simd = { path = "crates/rtm-simd" }
 rtm-linux = { path = "crates/rtm-linux" }
+rtm-sysfs-gpu = { path = "crates/rtm-sysfs-gpu" }
 rtm-windows = { path = "crates/rtm-windows" }
 rtm-macos = { path = "crates/rtm-macos" }
 rtm-platform = { path = "crates/rtm-platform" }

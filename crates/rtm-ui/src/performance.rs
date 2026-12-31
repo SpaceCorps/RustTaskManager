@@ -9,7 +9,7 @@ use egui::{
     Align, Align2, Color32, FontId, Label, Layout, Panel, Rect, RichText, Role, ScrollArea, Sense,
     Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
 };
-use rtm_history::{DeviceTrack, History};
+use rtm_history::{DeviceTrack, GpuTrack, History, Track};
 use rtm_model::{Device, Snapshot, percent};
 use rtm_source::{Os, Source};
 use rtm_view::{
@@ -31,6 +31,7 @@ enum Part {
     Memory,
     Disk(Arc<str>),
     Network(Arc<str>),
+    Gpu(Arc<str>),
 }
 
 pub struct Performance {
@@ -59,6 +60,9 @@ impl Performance {
         match &self.part {
             Part::Disk(name) if gone(&snapshot.disks, name.clone()) => self.part = Part::Cpu,
             Part::Network(name) if gone(&snapshot.networks, name.clone()) => self.part = Part::Cpu,
+            Part::Gpu(id) if snapshot.gpus.iter().all(|gpu| gpu.id != *id) => {
+                self.part = Part::Cpu;
+            }
             _ => {}
         }
         Panel::left("parts")
@@ -89,6 +93,7 @@ impl Performance {
                     Part::Memory => page.memory(ui),
                     Part::Disk(name) => page.disk(ui, &name),
                     Part::Network(name) => page.network(ui, &name),
+                    Part::Gpu(id) => page.gpu(ui, &id),
                 }
                 ui.add_space(16.0);
             });
@@ -131,6 +136,16 @@ impl Performance {
             );
             let part = Part::Network(Arc::clone(&network.name));
             parts.push((part, network.name.to_string(), detail, colors.network));
+        }
+        for (index, gpu) in snapshot.gpus.iter().enumerate() {
+            let mut detail: Vec<String> = gpu.busy.map(format::percent).into_iter().collect();
+            detail.extend(gpu.temperature.map(format::celsius));
+            if detail.is_empty() {
+                detail.push(gpu.name.to_string());
+            }
+            let part = Part::Gpu(Arc::clone(&gpu.id));
+            let name = format!("GPU {index}");
+            parts.push((part, name, detail.join("  "), colors.gpu));
         }
         for (part, name, detail, color) in parts {
             let open = self.part == part;
@@ -191,6 +206,19 @@ fn small(ui: &Ui, rect: Rect, history: &History, part: &Part, color: Color32) {
         }
         Part::Disk(name) => device(&history.disks, name),
         Part::Network(name) => device(&history.networks, name),
+        Part::Gpu(id) => {
+            if let Some(track) = history.gpus.iter().find(|track| track.id == *id) {
+                // A GPU that does not tell how busy it is shows its memory.
+                let busy = track.busy.values();
+                let values = if busy.is_empty() {
+                    track.memory.values()
+                } else {
+                    busy
+                };
+                let lines = [line(values, color, true)];
+                chart::draw(&painter, rect, WINDOW, 100.0, &lines);
+            }
+        }
     }
 }
 
@@ -420,6 +448,76 @@ impl Page<'_> {
             ("Receive", format::rate(network.input)),
         ];
         bottom(ui, &facts, &[]);
+    }
+
+    fn gpu(&self, ui: &mut Ui, id: &str) {
+        let gpus = &self.snapshot.gpus;
+        let Some((index, gpu)) = gpus.iter().enumerate().find(|(_, gpu)| &*gpu.id == id) else {
+            return;
+        };
+        let color = palette(ui).gpu;
+        head(ui, &format!("GPU {index}"), &gpu.name);
+        if gpu.busy.is_some() {
+            ends(ui, "Utilization", "100%");
+            self.gpu_chart(ui, id, color, |track| &track.busy);
+            ends(ui, &self.span, "0");
+            ui.add_space(8.0);
+        }
+        if let Some((_, total)) = gpu.vram_used.zip(gpu.vram_total) {
+            ends(ui, "Dedicated memory", &format::bytes(total));
+            self.gpu_chart(ui, id, color, |track| &track.memory);
+            ends(ui, &self.span, "0");
+            ui.add_space(8.0);
+        }
+        let memory = |used: Option<u64>, total: Option<u64>| match (used, total) {
+            (Some(used), Some(total)) => Some(format!(
+                "{} / {}",
+                format::bytes(used),
+                format::bytes(total)
+            )),
+            (used, total) => used.or(total).map(format::bytes),
+        };
+        // What the GPU does not tell is left out.
+        let facts: Vec<(&str, String)> = [
+            ("Utilization", gpu.busy.map(format::percent)),
+            ("Dedicated memory", memory(gpu.vram_used, gpu.vram_total)),
+            ("Shared memory", memory(gpu.shared_used, gpu.shared_total)),
+            ("Temperature", gpu.temperature.map(format::celsius)),
+            ("Power", gpu.power.map(format::watts)),
+            ("Clock", gpu.clock_mhz.map(|mhz| format!("{mhz} MHz"))),
+        ]
+        .into_iter()
+        .filter_map(|(name, value)| Some((name, value?)))
+        .collect();
+        let link = match (&gpu.link_speed, gpu.link_width) {
+            (Some(speed), Some(width)) => Some(format!("{speed} x{width}")),
+            (speed, width) => speed.clone().or(width.map(|width| format!("x{width}"))),
+        };
+        let list: Vec<(&str, String)> = [
+            ("Driver", gpu.driver.clone()),
+            ("Driver version", gpu.driver_version.clone()),
+            ("Bus address", gpu.bus.clone()),
+            ("PCIe link", link),
+            ("VBIOS", gpu.vbios.clone()),
+        ]
+        .into_iter()
+        .filter_map(|(name, value)| Some((name, value?)))
+        .collect();
+        bottom(ui, &facts, &list);
+    }
+
+    fn gpu_chart(&self, ui: &mut Ui, id: &str, color: Color32, pick: fn(&GpuTrack) -> &Track) {
+        let rect = frame(ui, 150.0, color);
+        self.source.with_history(|history| {
+            if let Some(track) = history.gpus.iter().find(|track| &*track.id == id) {
+                let line = Line {
+                    values: pick(track).values(),
+                    color,
+                    filled: true,
+                };
+                chart::draw(&ui.painter_at(rect), rect, WINDOW, 100.0, &[line]);
+            }
+        });
     }
 
     /// A chart with both directions of a device.

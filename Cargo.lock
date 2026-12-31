@@ -2857,6 +2857,7 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "rtm-model",
+ "rtm-sysfs-gpu",
  "rustc-hash 2.1.5",
 ]
 
@@ -2910,6 +2911,21 @@ version = "0.1.0"
 dependencies = [
  "rtm-history",
  "rtm-model",
+]
+
+[[package]]
+name = "rtm-sysfs-gpu"
+version = "0.1.0"
+dependencies = [
+ "rtm-model",
+]
+
+[[package]]
+name = "rtm-sysfs-gpu-tests"
+version = "0.1.0"
+dependencies = [
+ "rtm-model",
+ "rtm-sysfs-gpu",
 ]
 
 [[package]]

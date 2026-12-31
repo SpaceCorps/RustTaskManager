@@ -90,6 +90,7 @@ impl Rates {
                 .map(|&(busy, all)| percent(busy, all))
                 .collect(),
             memory: raw.memory,
+            gpus: raw.gpus.clone(),
             disks: devices(
                 &raw.disks,
                 previous.map(|previous| &*previous.disks),

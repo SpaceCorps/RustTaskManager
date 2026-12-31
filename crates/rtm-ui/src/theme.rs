@@ -20,6 +20,7 @@ pub struct Palette {
     pub memory: Color32,
     pub disk: Color32,
     pub network: Color32,
+    pub gpu: Color32,
     pub good: Color32,
     pub bad: Color32,
     /// The grid of a chart.
@@ -39,6 +40,7 @@ const DARK: Palette = Palette {
     memory: Color32::from_rgb(0x5b, 0x97, 0xf0),
     disk: Color32::from_rgb(0x86, 0xb8, 0x2e),
     network: Color32::from_rgb(0xe2, 0x5a, 0x8c),
+    gpu: Color32::from_rgb(0xb0, 0x8a, 0xe8),
     good: Color32::from_rgb(0x6c, 0xcb, 0x5f),
     bad: Color32::from_rgb(0xff, 0x99, 0xa4),
     grid: Color32::from_rgb(0x29, 0x2b, 0x2e),
@@ -60,6 +62,7 @@ const LIGHT: Palette = Palette {
     memory: Color32::from_rgb(0x2b, 0x66, 0xc4),
     disk: Color32::from_rgb(0x4d, 0x80, 0x0c),
     network: Color32::from_rgb(0xb8, 0x2f, 0x66),
+    gpu: Color32::from_rgb(0x74, 0x46, 0xb8),
     good: Color32::from_rgb(0x0f, 0x7b, 0x0f),
     bad: Color32::from_rgb(0xc4, 0x2b, 0x1c),
     grid: Color32::from_rgb(0xe8, 0xeb, 0xee),

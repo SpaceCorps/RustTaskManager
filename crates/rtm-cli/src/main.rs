@@ -319,6 +319,15 @@ fn status(snapshot: &Snapshot, volumes: &[rtm_model::Volume]) -> String {
             format::rate(sent)
         ),
     ]);
+    for (index, gpu) in snapshot.gpus.iter().enumerate() {
+        let mut values = vec![gpu.name.to_string()];
+        values.extend(gpu.busy.map(format::percent));
+        if let Some((now, most)) = gpu.vram_used.zip(gpu.vram_total) {
+            values.push(format!("memory {}", used(now, most)));
+        }
+        values.extend(gpu.temperature.map(format::celsius));
+        table.row([format!("GPU {index}"), values.join(", ")]);
+    }
     for volume in volumes {
         table.row([
             volume.mount.clone(),

@@ -39,6 +39,14 @@ $ brew install --cask spacecorps/rusttaskmanager/rust-task-manager
 
 winget and the Microsoft Store will follow. Every file is built by [GitHub Actions](.github/workflows/release.yml) from this source, and `SHA256SUMS` in each [release](https://github.com/SpaceCorps/RustTaskManager/releases) has the checksums.
 
+### Updates
+
+Windows website installations check GitHub for a stable release once a day.
+Open **Settings → About** to check manually or turn daily checks off. GitHub
+receives a standard HTTPS request with no process list or usage data.
+If you have 0.1.0, close it and run the next installer once to get this feature.
+Store editions receive updates through their respective stores.
+
 ## Command line
 
 ```console

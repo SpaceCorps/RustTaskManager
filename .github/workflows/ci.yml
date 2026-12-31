@@ -64,7 +64,7 @@ jobs:
         run: |
           MAS_NATIVE_TEST=1 bash packaging/macos/store.sh "$RUNNER_TEMP/store"
           app="$RUNNER_TEMP/store/RustTaskManager.app"
-          codesign -d --entitlements - "$app" > "$RUNNER_TEMP/entitlements.plist"
+          codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/entitlements.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")" = true
           "$app/Contents/MacOS/rust-task-manager" & pid=$!
           sleep 12

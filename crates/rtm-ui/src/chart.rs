@@ -14,35 +14,44 @@ pub struct Line<'a> {
 /// at its top.
 pub fn draw(painter: &Painter, rect: Rect, window: usize, limit: f32, lines: &[Line<'_>]) {
     for line in lines {
-        let visible = &line.values[line.values.len().saturating_sub(window)..];
-        // One column per point on the screen. More would not be visible.
-        let width = rect.width() * visible.len() as f32 / window as f32;
-        let columns = columns(visible, (width as usize).max(2));
-        if columns.is_empty() {
+        let Some((mesh, points)) = geometry(rect, window, limit, line) else {
             continue;
-        }
-        let step = width / columns.len() as f32;
-        let height = |value: f32| rect.bottom() - (value / limit).clamp(0.0, 1.0) * rect.height();
-        let x = |index: usize| rect.right() - (columns.len() - 1 - index) as f32 * step;
-
-        // One mesh for the whole area, which costs a single draw call.
-        let mut mesh = Mesh::default();
-        let mut points = Vec::with_capacity(columns.len());
-        for (index, &(low, high)) in columns.iter().enumerate() {
-            let x = x(index);
-            let top = pos2(x, height(high));
-            points.push(top);
-            // A faint area down to the axis, and the range of the column on it.
-            let area = line
-                .color
-                .gamma_multiply(if line.filled { 0.22 } else { 0.0 });
-            let range = line.color.gamma_multiply(0.35);
-            strip(&mut mesh, index, top, pos2(x, rect.bottom()), area, 0);
-            strip(&mut mesh, index, top, pos2(x, height(low)), range, 2);
-        }
+        };
         painter.add(Shape::mesh(mesh));
         painter.add(Shape::line(points, Stroke::new(1.4, line.color)));
     }
+}
+
+fn geometry(rect: Rect, window: usize, limit: f32, line: &Line<'_>) -> Option<(Mesh, Vec<Pos2>)> {
+    let visible = &line.values[line.values.len().saturating_sub(window)..];
+    // One column per point on the screen. More would not be visible.
+    let width = rect.width() * visible.len() as f32 / window as f32;
+    let columns = columns(visible, (width as usize).max(2));
+    // The first sample has vertices but no triangles. An empty index
+    // buffer would panic in wgpu when the Performance page opens.
+    if columns.len() < 2 {
+        return None;
+    }
+    let step = width / columns.len() as f32;
+    let height = |value: f32| rect.bottom() - (value / limit).clamp(0.0, 1.0) * rect.height();
+    let x = |index: usize| rect.right() - (columns.len() - 1 - index) as f32 * step;
+
+    // One mesh for the whole area, which costs a single draw call.
+    let mut mesh = Mesh::default();
+    let mut points = Vec::with_capacity(columns.len());
+    for (index, &(low, high)) in columns.iter().enumerate() {
+        let x = x(index);
+        let top = pos2(x, height(high));
+        points.push(top);
+        // A faint area down to the axis, and the range of the column on it.
+        let area = line
+            .color
+            .gamma_multiply(if line.filled { 0.22 } else { 0.0 });
+        let range = line.color.gamma_multiply(0.35);
+        strip(&mut mesh, index, top, pos2(x, rect.bottom()), area, 0);
+        strip(&mut mesh, index, top, pos2(x, height(low)), range, 2);
+    }
+    Some((mesh, points))
 }
 
 /// Adds one step of a filled band. Each step has four corners, two for each of
@@ -88,4 +97,27 @@ pub fn key(ui: &mut Ui, color: Color32, name: &str) {
         .rect_filled(rect, 2.0, color.gamma_multiply(0.25));
     border(ui.painter(), rect, color);
     ui.weak(name);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_frame_waits_for_a_segment() {
+        let rect = Rect::from_min_size(Pos2::ZERO, vec2(60.0, 40.0));
+        let chart = |values: &[f32]| {
+            let line = Line {
+                values,
+                color: Color32::WHITE,
+                filled: true,
+            };
+            geometry(rect, 60, 100.0, &line)
+        };
+        assert!(chart(&[]).is_none());
+        assert!(chart(&[50.0]).is_none());
+        let (mesh, points) = chart(&[50.0, 75.0]).unwrap();
+        assert_eq!(points.len(), 2);
+        assert!(!mesh.indices.is_empty());
+    }
 }

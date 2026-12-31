@@ -1,4 +1,4 @@
-# RustTaskManager: a cross-platform task manager in Rust
+# Rust Task Manager: a cross-platform task manager in Rust
 
 <img src="assets/icon.svg" width="96" height="96" align="right" alt="">
 

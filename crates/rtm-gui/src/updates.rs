@@ -284,7 +284,7 @@ impl Updates {
             return;
         };
         ui.horizontal_wrapped(|ui| {
-            ui.strong(format!("RustTaskManager {version} is available"));
+            ui.strong(format!("Rust Task Manager {version} is available"));
             if KEY.and_then(public_key).is_some() {
                 if ui.button("Update now").clicked() {
                     self.start(ui, Some(version.clone()));

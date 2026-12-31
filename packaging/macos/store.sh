@@ -24,9 +24,10 @@ else
     cargo build --locked --release --target "$arch-apple-darwin" -p rtm-gui --features store
   done
   lipo -create -output "$bin" "$target"/{aarch64,x86_64}-apple-darwin/release/rust-task-manager
-  lipo -verify_arch x86_64 arm64 "$bin"
+  lipo "$bin" -verify_arch x86_64 arm64
 fi
 cp assets/icon.icns "$app/Contents/Resources/icon.icns"
+cp -R packaging/macos/en.lproj "$app/Contents/Resources/"
 plist="$app/Contents/Info.plist"
 sed "s/VERSION/$version/g" packaging/macos/Info.plist > "$plist"
 plutil -replace CFBundleVersion -string "$build" "$plist"

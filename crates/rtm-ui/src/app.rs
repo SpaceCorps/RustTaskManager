@@ -19,7 +19,7 @@ use egui::{
 use rtm_model::Snapshot;
 use rtm_source::{Settings, Source};
 
-pub const NAME: &str = "RustTaskManager";
+pub const NAME: &str = "Rust Task Manager";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {

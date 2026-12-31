@@ -55,7 +55,7 @@ The first pull request to [microsoft/winget-pkgs](https://github.com/microsoft/w
 The Store signs the package itself, so this needs no certificate, and people see no warning.
 
 1. [Open a developer account](https://storedeveloper.microsoft.com) for the company. It is free. Microsoft checks the company, which is fastest with a D-U-N-S number.
-2. In [Partner Center](https://partner.microsoft.com/dashboard), create an **MSIX or PWA app** and reserve the name.
+2. In [Partner Center](https://partner.microsoft.com/dashboard), create an **MSIX or PWA app** and reserve the name **Rust Task Manager**.
 3. Copy three values from **Product management > Product identity** to [Actions variables](https://github.com/SpaceCorps/rust-task-manager/settings/variables/actions):
 
    | Variable | Value in Partner Center |
@@ -145,7 +145,7 @@ The Mac App Store handles all updates. No network entitlement is requested.
    Check the sandbox in Activity Monitor. Do not promise unavailable readings.
 2. In Apple Developer, register the explicit macOS bundle ID
    `com.spacecorpstechnology.rust-task-manager`. In App Store Connect create
-   **RustTaskManager** for macOS in Utilities. Choose **Free (0)** under
+   **Rust Task Manager** for macOS in Utilities. Choose **Free (0)** under
    Pricing and Availability, with manual release. Verify all regions are free.
 3. Install Mac App Store distribution application and installer certificates
    with their private keys in the Mac keychain. Export `MAS_APPLICATION` and

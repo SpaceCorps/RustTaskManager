@@ -32,6 +32,7 @@ for program in rust-task-manager rtm; do
     "target/x86_64-apple-darwin/release/$program"
 done
 cp assets/icon.icns "$app/Contents/Resources/icon.icns"
+cp -R packaging/macos/en.lproj "$app/Contents/Resources/"
 sed "s/VERSION/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 
 # "-" signs without an identity. Apple silicon runs nothing unsigned.

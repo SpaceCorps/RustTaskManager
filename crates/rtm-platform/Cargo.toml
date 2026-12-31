@@ -11,6 +11,9 @@ authors.workspace = true
 [lints]
 workspace = true
 
+[features]
+store = ["rtm-macos/store"]
+
 [dependencies]
 rtm-model.workspace = true
 

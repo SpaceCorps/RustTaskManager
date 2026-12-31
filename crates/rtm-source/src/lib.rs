@@ -59,6 +59,42 @@ impl Os {
     }
 }
 
+/// One of the processes that an action is for.
+#[derive(Clone, Copy, Debug)]
+pub struct Member<'a> {
+    pub key: ProcessKey,
+    pub name: &'a str,
+    pub kernel: bool,
+}
+
+/// How an action on several processes went.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Tally {
+    pub done: usize,
+    /// Why the latest of the processes that stayed did.
+    pub failure: Option<String>,
+}
+
+impl Tally {
+    pub fn add(&mut self, result: Result<(), ActionError>) {
+        match result {
+            Ok(()) => self.done += 1,
+            // Ending a parent often ends its children too, which is fine.
+            Err(ActionError::Gone) if self.done > 0 => {}
+            Err(error) => self.failure = Some(error.to_string()),
+        }
+    }
+}
+
+/// How an action went that [`Control::act_all`] could not answer at once.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Report {
+    /// The name that the action was asked for under.
+    pub name: String,
+    pub action: Action,
+    pub tally: Tally,
+}
+
 /// Changes the computer.
 pub trait Control {
     /// Whether [`Control::act`] refuses to touch a process.
@@ -71,6 +107,27 @@ pub trait Control {
         action: Action,
     ) -> Result<(), ActionError>;
     fn start(&self, command: &str, elevated: bool) -> io::Result<()>;
+
+    /// Whether processes can be ended but not suspended, reprioritized or
+    /// started.
+    fn only_ends(&self) -> bool {
+        false
+    }
+
+    /// Acts on several processes, known to the person as `name`. `None` means
+    /// that [`Control::report`] will say how it went.
+    fn act_all(&self, _name: &str, members: &[Member<'_>], action: Action) -> Option<Tally> {
+        let mut tally = Tally::default();
+        for member in members {
+            tally.add(self.act(member.key, member.name, member.kernel, action));
+        }
+        Some(tally)
+    }
+
+    /// Takes one answer that has come since [`Control::act_all`].
+    fn report(&self) -> Option<Report> {
+        None
+    }
 }
 
 /// Readings of one computer.

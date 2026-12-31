@@ -19,6 +19,8 @@ pub fn processes(snapshot: &Snapshot, query: &Query, limit: Option<usize>) -> Re
             let process = &snapshot.processes[row.index];
             json!({
                 "pid": process.key.pid,
+                // Text, as some are too large for the numbers of JavaScript.
+                "start": process.key.start.to_string(),
                 "parent": process.parent,
                 "name": process.text.name,
                 "command": process.text.command,

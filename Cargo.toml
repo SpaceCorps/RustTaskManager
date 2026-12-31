@@ -25,6 +25,9 @@ rtm-rates = { path = "crates/rtm-rates" }
 rtm-history = { path = "crates/rtm-history" }
 rtm-source = { path = "crates/rtm-source" }
 rtm-wire = { path = "crates/rtm-wire" }
+rtm-vital = { path = "crates/rtm-vital" }
+rtm-end = { path = "crates/rtm-end" }
+rtm-end-wire = { path = "crates/rtm-end-wire" }
 rtm-feed = { path = "crates/rtm-feed" }
 rtm-ui = { path = "crates/rtm-ui" }
 

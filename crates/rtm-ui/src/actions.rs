@@ -4,7 +4,7 @@
 use crate::theme::palette;
 use egui::{Align2, Area, Button, Frame, Id, Key, Modal, Order, RichText, Sense, Ui, vec2};
 use rtm_model::{Action, Priority, Process, ProcessKey, ProcessState, Snapshot};
-use rtm_source::{Control, Os, Source};
+use rtm_source::{Control, Member, Os, Source, Tally};
 use rtm_view::descendants;
 use std::time::{Duration, Instant};
 
@@ -134,6 +134,9 @@ impl Actions {
             }
             if !target.group && ui.button("End process tree").clicked() {
                 self.end(snapshot, source, target, usual, true);
+            }
+            if source.control().is_some_and(|control| control.only_ends()) {
+                return;
             }
             let suspended = target.process.state == ProcessState::Stopped;
             let (name, action) = if suspended {
@@ -280,16 +283,32 @@ impl Actions {
         let Some(control) = source.control() else {
             return;
         };
-        let mut done = 0;
-        let mut failure = None;
-        for process in keys.iter().filter_map(|&key| snapshot.find(key)) {
-            match control.act(process.key, &process.text.name, process.kernel, action) {
-                Ok(()) => done += 1,
-                // Ending a parent often ends its children too, which is fine.
-                Err(rtm_model::ActionError::Gone) if done > 0 => {}
-                Err(error) => failure = Some(error.to_string()),
-            }
+        let members: Vec<Member<'_>> = keys
+            .iter()
+            .filter_map(|&key| snapshot.find(key))
+            .map(|process| Member {
+                key: process.key,
+                name: &process.text.name,
+                kernel: process.kernel,
+            })
+            .collect();
+        if let Some(tally) = control.act_all(name, &members, action) {
+            self.done(name, action, tally);
         }
+    }
+
+    /// Takes over the answers that came after the action.
+    pub fn answers(&mut self, source: &dyn Source) {
+        let Some(control) = source.control() else {
+            return;
+        };
+        while let Some(report) = control.report() {
+            self.done(&report.name, report.action, report.tally);
+        }
+    }
+
+    fn done(&mut self, name: &str, action: Action, tally: Tally) {
+        let Tally { done, failure } = tally;
         let what = match action {
             Action::End => "Asked to exit",
             Action::Kill => "Ended",

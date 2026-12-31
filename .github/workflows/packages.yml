@@ -82,10 +82,14 @@ jobs:
           packaging/tap.sh "$RUNNER_TEMP/homebrew" "$RUNNER_TEMP/tap" "RustTaskManager ${TAG#v}"
 
   store:
-    if: inputs.system != 'macos'
+    # Setting up credentials alone must not start submissions.
+    if: inputs.system != 'macos' && vars.STORE_SUBMISSIONS_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: windows-2025
     env:
       STORE_PRODUCT: ${{ vars.STORE_PRODUCT }}
+      STORE_IDENTITY: ${{ vars.STORE_IDENTITY }}
+      STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+      STORE_COMPANY: ${{ vars.STORE_COMPANY }}
       STORE_TENANT: ${{ secrets.STORE_TENANT }}
       STORE_SELLER: ${{ secrets.STORE_SELLER }}
       STORE_CLIENT: ${{ secrets.STORE_CLIENT }}
@@ -100,7 +104,25 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($name in 'STORE_PRODUCT','STORE_TENANT','STORE_SELLER','STORE_CLIENT','STORE_IDENTITY','STORE_PUBLISHER','STORE_COMPANY') {
+            if (![Environment]::GetEnvironmentVariable($name)) {throw "Missing $name"}
+          }
           gh release download $env:TAG --pattern RustTaskManager-store.msixupload
+          [IO.Compression.ZipFile]::ExtractToDirectory("$pwd/RustTaskManager-store.msixupload", "$pwd/upload")
+          foreach ($arch in 'x64','arm64') {
+            $zip = [IO.Compression.ZipFile]::OpenRead("$pwd/upload/RustTaskManager-$arch.msix")
+            try {
+              $reader = [IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open())
+              [xml]$manifest = $reader.ReadToEnd()
+              $reader.Dispose()
+              $id = $manifest.Package.Identity
+              if ($id.Name -cne $env:STORE_IDENTITY -or $id.Publisher -cne $env:STORE_PUBLISHER -or
+                  $id.ProcessorArchitecture -ne $arch -or $id.Version -ne "$($env:TAG.TrimStart('v')).0" -or
+                  $manifest.Package.Properties.PublisherDisplayName -cne $env:STORE_COMPANY) {
+                throw "Package identity or version mismatch for $arch"
+              }
+            } finally { $zip.Dispose() }
+          }
           msstore reconfigure --tenantId $env:STORE_TENANT --sellerId $env:STORE_SELLER `
             --clientId $env:STORE_CLIENT --clientSecret $env:STORE_CLIENT_SECRET
           msstore publish . --inputFile "$pwd\RustTaskManager-store.msixupload" --appId $env:STORE_PRODUCT

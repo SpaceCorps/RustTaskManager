@@ -78,6 +78,8 @@ jobs:
           ref: ${{ needs.version.outputs.commit }}
       - run: rustup update stable && rustup default stable && rustup target add ${{ matrix.target }}
       - run: cargo build --locked --release --target ${{ matrix.target }} -p rtm-gui -p rtm-cli
+        env:
+          RTM_UPDATE_PUBLIC_KEY: ${{ vars.RTM_UPDATE_PUBLIC_KEY }}
       - run: choco install nsis --yes --no-progress
       - name: Build the setup
         shell: bash
@@ -85,9 +87,11 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           mkdir dist
           cd packaging/windows
-          '/c/Program Files (x86)/NSIS/makensis.exe' -DVERSION=$version -DARCH=${{ matrix.arch }} \
+          '/c/Program Files (x86)/NSIS/makensis.exe' "-DVERSION=$version" -DARCH=${{ matrix.arch }} \
             '-DBIN=..\..\target\${{ matrix.target }}\release' \
             "-DOUT=..\\..\\dist\\RustTaskManager-windows-${{ matrix.arch }}-setup.exe" installer.nsi
+      # NSIS has already embedded the website binary. Rebuild without the updater.
+      - run: cargo build --locked --release --target ${{ matrix.target }} -p rtm-gui --features store
       - name: Build the Store package
         shell: pwsh
         env:
@@ -164,13 +168,18 @@ jobs:
           path: dist
           pattern: "{ubuntu,windows,msix}-*"
           merge-multiple: true
+      - name: Sign website updates
+        env:
+          RTM_UPDATE_PUBLIC_KEY: ${{ vars.RTM_UPDATE_PUBLIC_KEY }}
+          RTM_UPDATE_PRIVATE_KEY: ${{ secrets.RTM_UPDATE_PRIVATE_KEY }}
+        run: bash packaging/windows/sign-updates.sh "$TAG" dist
       # Partner Center takes a ZIP file with this name for more than one CPU.
       - run: |
           mkdir store && mv dist/*.msix store
-          (cd store && zip -0 ../dist/RustTaskManager-store.msixupload *.msix)
+          (cd store && zip -0 ../dist/RustTaskManager-store.msixupload ./*.msix)
       - run: packaging/manifests.sh "$GITHUB_REPOSITORY" dist manifests
       - run: tar -czf dist/winget-manifests.tar.gz -C manifests .
-      - run: (cd dist && sha256sum * > SHA256SUMS)
+      - run: (cd dist && sha256sum -- * > SHA256SUMS)
       # The files are uploaded to a draft first, so nobody sees half a release.
       - run: |
           draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
@@ -206,7 +215,7 @@ jobs:
       - name: Add the files, their checksums and the line in the notes
         run: |
           gh release download "$TAG" --pattern SHA256SUMS
-          (cd dist && sha256sum *) >> SHA256SUMS
+          (cd dist && sha256sum -- *) >> SHA256SUMS
           sort -u -k 2 SHA256SUMS > dist/SHA256SUMS
           gh release view "$TAG" --json body --jq .body > old.md
           test "$MACOS_CHECKED" != true || export MACOS=checked

@@ -249,6 +249,12 @@ fn path(pid: c_int) -> String {
 }
 
 /// The command line. Only allowed for the user's own processes, or for root.
+#[cfg(feature = "store")]
+fn arguments(_: c_int) -> Option<String> {
+    None
+}
+
+#[cfg(not(feature = "store"))]
 fn arguments(pid: c_int) -> Option<String> {
     let mut query = [libc::CTL_KERN, libc::KERN_PROCARGS2, pid];
     let raw = sysctl(&mut query)?;

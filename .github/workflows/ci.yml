@@ -34,6 +34,9 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo clippy --locked --target wasm32-unknown-unknown -p rtm-web
       # The tests never open a window, so start the app and look at it.
+      - name: Check the Microsoft Store variant
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p rtm-gui --features store
       - name: Open the app on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -56,6 +59,16 @@ jobs:
           sleep 25
           screencapture -x window.png || true
           kill $app
+      - name: Test the sandboxed Mac App Store app
+        if: runner.os == 'macOS'
+        run: |
+          MAS_TEST_ARCH=$(uname -m) bash packaging/macos/store.sh "$RUNNER_TEMP/store"
+          app="$RUNNER_TEMP/store/RustTaskManager.app"
+          codesign -d --entitlements - "$app" > "$RUNNER_TEMP/entitlements.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")" = true
+          "$app/Contents/MacOS/rust-task-manager" & pid=$!
+          sleep 12
+          kill "$pid"
       - uses: actions/upload-artifact@v7
         if: always() && runner.os != 'Linux'
         with:

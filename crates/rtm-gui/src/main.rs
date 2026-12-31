@@ -6,6 +6,8 @@
 mod icons;
 mod source;
 mod system_fonts;
+#[cfg(all(windows, not(feature = "store")))]
+mod updates;
 mod window;
 
 use eframe::{NativeOptions, egui};
@@ -22,12 +24,18 @@ use std::{
 /// The pages in a window of this system.
 struct Desktop {
     app: App,
+    #[cfg(all(windows, not(feature = "store")))]
+    updates: Option<updates::Updates>,
     hidden: Arc<AtomicBool>,
     title_bar: window::TitleBar,
 }
 
 impl eframe::App for Desktop {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        #[cfg(all(windows, not(feature = "store")))]
+        if let Some(updates) = &self.updates {
+            updates.save(storage);
+        }
         self.app
             .save(&mut |key, value| storage.set_string(key, value));
     }
@@ -41,6 +49,21 @@ impl eframe::App for Desktop {
         self.title_bar.update(frame, ui.visuals().dark_mode);
         let minimized = ui.input(|input| input.viewport().minimized == Some(true));
         self.hidden.store(minimized, Ordering::Relaxed);
+        #[cfg(all(windows, not(feature = "store")))]
+        if let Some(updates) = &mut self.updates {
+            updates.tick(ui);
+            self.app.ui_with_about(ui, &mut |ui| updates.settings(ui));
+            return;
+        }
+        #[cfg(windows)]
+        self.app.ui_with_about(ui, &mut |ui| {
+            ui.weak("Check the Microsoft Store for updates.");
+        });
+        #[cfg(all(target_os = "macos", feature = "store"))]
+        self.app.ui_with_about(ui, &mut |ui| {
+            ui.weak("Updates are managed by the Mac App Store.");
+        });
+        #[cfg(not(any(windows, all(target_os = "macos", feature = "store"))))]
         self.app.ui(ui);
     }
 }
@@ -106,9 +129,13 @@ fn open(mut options: NativeOptions) -> eframe::Result {
                 Box::new(icons::Icons::new(&context)),
                 &saved,
             );
+            #[cfg(all(target_os = "macos", feature = "store"))]
+            let app = app.show_performance();
             Ok(Box::new(Desktop {
                 app,
                 hidden,
+                #[cfg(all(windows, not(feature = "store")))]
+                updates: updates::Updates::new(&saved),
                 title_bar: window::TitleBar::default(),
             }))
         }),

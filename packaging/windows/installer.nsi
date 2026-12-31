@@ -9,6 +9,8 @@ RequestExecutionLevel user
 ManifestDPIAware true
 
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
+Var Update
 
 !define NAME "RustTaskManager"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"
@@ -36,11 +38,53 @@ VIAddVersionKey "LegalCopyright" "SpaceCorps Technology"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+Function .onInit
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  IfErrors done
+  StrCpy $Update "yes"
+  SetSilent silent
+done:
+FunctionEnd
+
+; A website upgrade may only replace its own files. Never stop another
+; installation by image name or overwrite a Store execution alias.
+!macro CheckFiles
+  StrCpy $2 100
+wait_for_exit:
+  IfFileExists "$INSTDIR\rust-task-manager.exe" 0 check_cli
+  ClearErrors
+  FileOpen $0 "$INSTDIR\rust-task-manager.exe" a
+  IfErrors busy
+  FileClose $0
+check_cli:
+  IfFileExists "${COMMANDS}\rtm.exe" 0 ready
+  System::Call 'kernel32::GetFileAttributesW(w "${COMMANDS}\rtm.exe") i.r1'
+  IntOp $1 $1 & 0x400
+  IntCmp $1 0 regular
+  MessageBox MB_OK|MB_ICONSTOP "The rtm command is managed by Windows. Disable the app execution alias before installing the standalone version." /SD IDOK
+  Abort
+regular:
+  ClearErrors
+  FileOpen $0 "${COMMANDS}\rtm.exe" a
+  IfErrors busy
+  FileClose $0
+  Goto ready
+busy:
+  Sleep 100
+  IntOp $2 $2 - 1
+  IntCmp $2 0 0 0 wait_for_exit
+  StrCmp $Update "yes" 0 +3
+  MessageBox MB_OK|MB_ICONSTOP "Update paused. Close RustTaskManager and rtm, then try again."
+  Abort
+  MessageBox MB_OK|MB_ICONSTOP "Close RustTaskManager and rtm before continuing." /SD IDOK
+  Abort
+ready:
+!macroend
+
 Section "Install"
-  ; Windows can't replace a program that runs.
-  nsExec::Exec 'taskkill /F /IM rust-task-manager.exe'
-  Pop $0
-  Sleep 300
+  !insertmacro CheckFiles
 
   SetOutPath "$INSTDIR"
   File "${BIN}\rust-task-manager.exe"
@@ -59,12 +103,13 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTALL}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL}" "NoRepair" 1
+  StrCmp $Update "yes" 0 done
+  Exec '"$INSTDIR\rust-task-manager.exe"'
+done:
 SectionEnd
 
 Section "Uninstall"
-  nsExec::Exec 'taskkill /F /IM rust-task-manager.exe'
-  Pop $0
-  Sleep 300
+  !insertmacro CheckFiles
   ; Only the files from above, because the person may have chosen a folder that
   ; holds something else.
   Delete "$INSTDIR\rust-task-manager.exe"

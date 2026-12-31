@@ -119,8 +119,8 @@ impl App {
         settings::load(saved, context, &*source);
         let names = saved("names").as_deref() == Some("true");
         Self {
-            source,
             page: Page::Processes,
+            source,
             names,
             search: String::new(),
             processes: List::new(Kind::Processes),
@@ -136,6 +136,12 @@ impl App {
         }
     }
 
+    /// Start with the system charts when process enumeration is restricted.
+    pub fn show_performance(mut self) -> Self {
+        self.page = Page::Performance;
+        self
+    }
+
     /// Hands what should be kept until the next start to `keep`.
     pub fn save(&self, keep: &mut dyn FnMut(&str, String)) {
         settings::save(keep, &self.context, &*self.source);
@@ -143,6 +149,11 @@ impl App {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
+        self.ui_with_about(ui, &mut |_| {});
+    }
+
+    /// The host can add its distribution-specific controls to Settings.
+    pub fn ui_with_about(&mut self, ui: &mut Ui, about: &mut dyn FnMut(&mut Ui)) {
         self.icons.update(ui.ctx());
         let colors = palette(ui);
         if !self.actions.is_open() && !self.start.is_open() {
@@ -200,7 +211,7 @@ impl App {
             let body = Rect::from_min_max(body.min + margin, body.max - right);
             let builder = egui::UiBuilder::new().id_salt("page").max_rect(body);
             let mut body = ui.new_child(builder);
-            self.page(&mut body, snapshot);
+            self.page(&mut body, snapshot, about);
         });
         if let Some(snapshot) = &snapshot {
             self.actions.confirm(ui, snapshot, &*self.source);
@@ -212,6 +223,9 @@ impl App {
     }
 
     fn open(&mut self, page: Page) {
+        if page == Page::Ports && !self.source.has_ports() {
+            return;
+        }
         if self.page != page {
             self.page = page;
             self.search.clear();
@@ -250,6 +264,9 @@ impl App {
             self.names = !self.names;
         }
         for page in Page::ALL {
+            if page == Page::Ports && !self.source.has_ports() {
+                continue;
+            }
             if page == Page::Settings {
                 let rest = ui.available_height() - 46.0;
                 ui.add_space(rest.max(0.0));
@@ -382,7 +399,7 @@ impl App {
         }
     }
 
-    fn page(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
+    fn page(&mut self, ui: &mut Ui, snapshot: &Snapshot, about: &mut dyn FnMut(&mut Ui)) {
         let mut wanted = None;
         match self.page {
             Page::Processes | Page::Users | Page::Details => {
@@ -410,7 +427,7 @@ impl App {
                     .ports
                     .show(ui, self.search.trim(), snapshot, &*self.source);
             }
-            Page::Settings => settings::show(ui, &*self.source),
+            Page::Settings => settings::show(ui, &*self.source, about),
         }
         if let Some(key) = wanted {
             self.open(Page::Details);

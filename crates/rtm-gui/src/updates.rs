@@ -12,8 +12,8 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-const REPO: &str = "https://github.com/SpaceCorps/RustTaskManager/releases";
-const LATEST: &str = "https://api.github.com/repos/SpaceCorps/RustTaskManager/releases/latest";
+const REPO: &str = "https://github.com/SpaceCorps/rust-task-manager/releases";
+const LATEST: &str = "https://api.github.com/repos/SpaceCorps/rust-task-manager/releases/latest";
 const DAY: u64 = 86400;
 const KEY: Option<&str> = option_env!("RTM_UPDATE_PUBLIC_KEY");
 const ARCH: &str = if cfg!(target_arch = "aarch64") {

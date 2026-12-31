@@ -24,7 +24,9 @@ else
     cargo build --locked --release --target "$arch-apple-darwin" -p rtm-gui --features store
   done
   lipo -create -output "$bin" "$target"/{aarch64,x86_64}-apple-darwin/release/rust-task-manager
-  lipo "$bin" -verify_arch x86_64 arm64
+  # The lipo of Xcode 27 takes one architecture at a time here.
+  lipo "$bin" -verify_arch x86_64
+  lipo "$bin" -verify_arch arm64
 fi
 cp assets/icon.icns "$app/Contents/Resources/icon.icns"
 cp -R packaging/macos/en.lproj "$app/Contents/Resources/"

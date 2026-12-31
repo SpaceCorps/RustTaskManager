@@ -12,8 +12,8 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-const REPO: &str = "https://github.com/SpaceCorps/RustTaskManager/releases";
-const LATEST: &str = "https://api.github.com/repos/SpaceCorps/RustTaskManager/releases/latest";
+const REPO: &str = "https://github.com/SpaceCorps/rust-task-manager/releases";
+const LATEST: &str = "https://api.github.com/repos/SpaceCorps/rust-task-manager/releases/latest";
 const DAY: u64 = 86400;
 const KEY: Option<&str> = option_env!("RTM_UPDATE_PUBLIC_KEY");
 const ARCH: &str = if cfg!(target_arch = "aarch64") {
@@ -284,7 +284,7 @@ impl Updates {
             return;
         };
         ui.horizontal_wrapped(|ui| {
-            ui.strong(format!("RustTaskManager {version} is available"));
+            ui.strong(format!("Rust Task Manager {version} is available"));
             if KEY.and_then(public_key).is_some() {
                 if ui.button("Update now").clicked() {
                     self.start(ui, Some(version.clone()));

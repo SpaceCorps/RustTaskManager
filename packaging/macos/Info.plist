@@ -6,7 +6,11 @@
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundleIdentifier</key><string>com.spacecorpstechnology.rust-task-manager</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>RustTaskManager</string>
+  <key>CFBundleDisplayName</key><string>RustTaskManager</string>
+  <!-- Finder shows the name in en.lproj only if the one above is the file name. -->
+  <key>LSHasLocalizedDisplayName</key><true/>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleName</key><string>Rust Task Manager</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>VERSION</string>
   <key>CFBundleVersion</key><string>VERSION</string>

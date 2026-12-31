@@ -59,7 +59,7 @@ PackageVersion: $version
 PackageLocale: en-US
 Publisher: SpaceCorps Technology
 PublisherUrl: https://github.com/${repository%/*}
-PackageName: RustTaskManager
+PackageName: Rust Task Manager
 PackageUrl: https://github.com/$repository
 License: MIT
 LicenseUrl: https://github.com/$repository/blob/v$version/LICENSE
@@ -83,7 +83,7 @@ caveats=
 if [ "${MACOS_CHECKED:-false}" != true ]; then
   caveats='
   caveats <<~TEXT
-    RustTaskManager is not notarized by Apple yet. If macOS blocks it, allow it in
+    Rust Task Manager is not notarized by Apple yet. If macOS blocks it, allow it in
     System Settings > Privacy & Security.
   TEXT
 '
@@ -95,7 +95,7 @@ cask "rust-task-manager" do
   sha256 "$(hash "RustTaskManager-macos.dmg")"
 
   url "https://github.com/$repository/releases/download/v#{version}/RustTaskManager-macos.dmg"
-  name "RustTaskManager"
+  name "Rust Task Manager"
   desc "Task manager with history, ports and a process tree"
   homepage "https://github.com/$repository"
 

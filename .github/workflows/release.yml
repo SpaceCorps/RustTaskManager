@@ -190,7 +190,7 @@ jobs:
             gh release delete "$TAG" --yes
           fi
           MACOS=later packaging/notes.sh > notes.md
-          gh release create "$TAG" --target "$COMMIT" --title "RustTaskManager ${TAG#v}" \
+          gh release create "$TAG" --target "$COMMIT" --title "Rust Task Manager ${TAG#v}" \
             --notes-file notes.md --generate-notes --latest dist/*
 
   publish-macos:

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=RustTaskManager
+Name=Rust Task Manager
 Comment=See and control what runs on this computer
 Exec=rust-task-manager
 Icon=rust-task-manager

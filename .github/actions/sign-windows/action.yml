@@ -1,0 +1,50 @@
+name: Sign Windows files
+description: Signs Windows programs as SpaceCorps Technology AB with Azure Artifact Signing.
+
+# For every SpaceCorps repository, with no secrets or variables to set up. The
+# job needs a Windows runner, `permissions: id-token: write`, and has to run for
+# the main branch or a v* tag.
+inputs:
+  files:
+    description: Files to sign, one per line. Wildcards work. Leave empty to only set up.
+    required: false
+  publisher:
+    default: SpaceCorps Technology AB
+  endpoint:
+    default: https://neu.codesigning.azure.net
+  account:
+    default: spacecorps-signing
+  profile:
+    default: spacecorps-public
+  # Identifiers, not secrets: Azure only accepts them together with a sign-in
+  # token that GitHub issues to a SpaceCorps repository.
+  client-id:
+    default: d6027f1c-e75d-4b86-b114-a14f3d66ce3a
+  tenant-id:
+    default: adad5d47-c933-4a4d-b5a6-3132ac70768a
+
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      env:
+        SIGN_ENDPOINT: ${{ inputs.endpoint }}
+        SIGN_ACCOUNT: ${{ inputs.account }}
+        SIGN_PROFILE: ${{ inputs.profile }}
+        SIGN_PUBLISHER: ${{ inputs.publisher }}
+      run: '& "$env:GITHUB_ACTION_PATH/sign.ps1" -Install'
+    # Right before the first token is fetched: GitHub's sign-in is only good for
+    # a few minutes.
+    - uses: azure/login@v3
+      with:
+        client-id: ${{ inputs.client-id }}
+        tenant-id: ${{ inputs.tenant-id }}
+        allow-no-subscriptions: true
+    - shell: pwsh
+      env:
+        FILES: ${{ inputs.files }}
+      run: |
+        az account get-access-token --resource https://codesigning.azure.net --output none
+        if ($LASTEXITCODE -ne 0) { throw "No token for signing" }
+        $files = @($env:FILES -split "\r?\n" | ForEach-Object Trim | Where-Object { $_ })
+        if ($files) { & $env:SIGN_SCRIPT @files }

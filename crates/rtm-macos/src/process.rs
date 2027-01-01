@@ -90,7 +90,7 @@ impl Processes {
         pids.clear();
         let mut query = [libc::CTL_KERN, libc::KERN_PROC, libc::KERN_PROC_ALL];
         let raw = sysctl(&mut query).ok_or_else(io::Error::last_os_error)?;
-        pids.extend(raw.chunks_exact(ENTRY).filter_map(|entry| {
+        pids.extend(raw.as_chunks::<ENTRY>().0.iter().filter_map(|entry| {
             let (pid, _) = entry[PID..].split_first_chunk::<4>()?;
             Some(c_int::from_ne_bytes(*pid))
         }));

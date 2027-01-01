@@ -105,7 +105,7 @@ The release job packages the website installer first. It then rebuilds the GUI
 with `--features store` for MSIX, excluding the updater. A normal Windows build
 also checks package identity and disables the updater if packaged or uncertain.
 
-Users on 0.1.0 need to close the app and run a newer website installer once.
+Users on 0.1.1 or older need to close the app and run a newer website installer once.
 The new app checks GitHub Releases daily and on demand in Settings. With no
 signing key the notification links to the versioned release page. For in-app
 installation, set up a dedicated Ed25519 key **before** shipping the first

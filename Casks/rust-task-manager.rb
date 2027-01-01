@@ -1,6 +1,6 @@
 cask "rust-task-manager" do
-  version "0.1.0"
-  sha256 "f67c9a9aa01914459b69ca1fc3dde7e0597fe4cfcd63dbfa65ed0f2790e94d83"
+  version "0.1.2"
+  sha256 "1c30b4a3e06ca99059e0152f7fc3392c55cf5b670c5f39ea741342454989aa68"
 
   url "https://github.com/SpaceCorps/rust-task-manager/releases/download/v#{version}/RustTaskManager-macos.dmg"
   name "Rust Task Manager"

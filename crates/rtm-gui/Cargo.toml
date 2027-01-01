@@ -15,6 +15,10 @@ workspace = true
 name = "rust-task-manager"
 path = "src/main.rs"
 
+[features]
+# The store packages never include a standalone updater.
+store = ["rtm-platform/store"]
+
 [dependencies]
 rtm-engine.workspace = true
 rtm-history.workspace = true
@@ -34,13 +38,17 @@ eframe = { workspace = true, features = ["accesskit", "clipboard", "default_font
 [target."cfg(windows)".dependencies]
 eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "persistence", "glow", "system_fonts", "wgpu"] }
 raw-window-handle.workspace = true
+serde_json.workspace = true
+semver = "1"
+ring = "0.17"
+ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
 
 [target."cfg(target_os = \"macos\")".dependencies]
 eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "persistence", "system_fonts", "wgpu"] }
 
 [target."cfg(windows)".dependencies.windows-sys]
 workspace = true
-features = ["Win32_Foundation", "Win32_Graphics_Dwm"]
+features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Storage_Packaging_Appx"]
 
 [build-dependencies]
 winresource.workspace = true

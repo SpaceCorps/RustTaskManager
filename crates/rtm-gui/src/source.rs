@@ -14,7 +14,10 @@ impl Source for Local {
     }
 
     fn set(&self, settings: Settings) {
-        self.0.set(settings);
+        self.0.set(Settings {
+            sockets: settings.sockets && self.has_ports(),
+            ..settings
+        });
     }
 
     fn refresh(&self) {
@@ -31,6 +34,10 @@ impl Source for Local {
 
     fn volumes(&self) -> Arc<[Volume]> {
         self.0.volumes()
+    }
+
+    fn has_ports(&self) -> bool {
+        !cfg!(all(target_os = "macos", feature = "store"))
     }
 
     fn sockets(&self) -> Sockets {
@@ -54,7 +61,11 @@ impl Source for Local {
     }
 
     fn control(&self) -> Option<&dyn Control> {
-        Some(self)
+        if cfg!(all(target_os = "macos", feature = "store")) {
+            None
+        } else {
+            Some(self)
+        }
     }
 
     fn instructions(&self) -> Option<&'static str> {

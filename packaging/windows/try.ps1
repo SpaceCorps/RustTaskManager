@@ -23,6 +23,16 @@ $folder = "$env:LOCALAPPDATA\Programs\RustTaskManager"
 if ($LASTEXITCODE -ne 0) { throw "rtm failed" }
 Start-Process "$folder\rust-task-manager.exe"
 Test-App "The app from the setup"
+# An update should wait for the old copy to exit, without killing it.
+$old = Start-Process "$folder\rust-task-manager.exe" -PassThru
+Start-Sleep 4
+$update = Start-Process $Setup /UPDATE -PassThru
+Start-Sleep 1
+if ($old.HasExited -or $update.HasExited) { throw "Setup did not wait for the running app" }
+$old.CloseMainWindow() | Out-Null
+if (!$old.WaitForExit(6000)) {throw "The old copy did not close"}
+if (!$update.WaitForExit(60000) -or $update.ExitCode -ne 0) {throw "Update failed"}
+Test-App "The updated app"
 Start-Process "$folder\uninstall.exe" /S -Wait
 Start-Sleep 5
 if (Test-Path "$folder\rust-task-manager.exe") { throw "The uninstaller left the app behind" }

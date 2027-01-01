@@ -17,7 +17,7 @@ const THEMES: [(ThemePreference, &str, &str); 3] = [
     (ThemePreference::Dark, "dark", "Dark"),
 ];
 
-pub fn show(ui: &mut Ui, source: &dyn Source) {
+pub fn show(ui: &mut Ui, source: &dyn Source, about: &mut dyn FnMut(&mut Ui)) {
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.set_max_width(640.0_f32.min(ui.available_width() - 12.0));
         ui.add_space(4.0);
@@ -52,6 +52,7 @@ pub fn show(ui: &mut Ui, source: &dyn Source) {
         card(ui, |ui| {
             title(ui, "About");
             ui.label(format!("{} {}", crate::NAME, env!("CARGO_PKG_VERSION")));
+            about(ui);
             if let Some(level) = source.instructions() {
                 ui.weak(format!("Searches with {level} instructions on this CPU."));
             }

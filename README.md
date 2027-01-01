@@ -1,4 +1,4 @@
-# RustTaskManager: a cross-platform task manager in Rust
+# Rust Task Manager: a cross-platform task manager in Rust
 
 <img src="assets/icon.svg" width="96" height="96" align="right" alt="">
 
@@ -27,18 +27,26 @@ Not there yet: GPUs on Windows and macOS, NVIDIA and Intel GPU values on Linux, 
 
 | System | One click |
 |---|---|
-| Windows | [Setup for Intel and AMD](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-windows-x64-setup.exe) · [Setup for Arm](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-windows-arm64-setup.exe) |
-| macOS | [Disk image](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-macos.dmg) · [Installer](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-macos.pkg), both for Apple silicon and Intel |
-| Linux | [DEB for x64](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-amd64.deb) · [DEB for Arm](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-arm64.deb) · [TAR x64](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-amd64.tar.gz) · [TAR Arm](https://github.com/SpaceCorps/RustTaskManager/releases/latest/download/RustTaskManager-linux-arm64.tar.gz) |
+| Windows | [Setup for Intel and AMD](https://github.com/SpaceCorps/rust-task-manager/releases/latest/download/RustTaskManager-windows-x64-setup.exe) · [Setup for Arm](https://github.com/SpaceCorps/rust-task-manager/releases/latest/download/RustTaskManager-windows-arm64-setup.exe) |
+| macOS | [Disk image](https://github.com/SpaceCorps/rust-task-manager/releases/latest/download/RustTaskManager-macos.dmg) · [Installer](https://github.com/SpaceCorps/rust-task-manager/releases/latest/download/RustTaskManager-macos.pkg), both for Apple silicon and Intel |
+| Linux | [DEB for x64](https://github.com/SpaceCorps/rust-task-manager/releases/latest/download/RustTaskManager-linux-amd64.deb) · [DEB for Arm](https://github.com/SpaceCorps/rust-task-manager/releases/latest/download/RustTaskManager-linux-arm64.deb) · [TAR x64](https://github.com/SpaceCorps/rust-task-manager/releases/latest/download/RustTaskManager-linux-amd64.tar.gz) · [TAR Arm](https://github.com/SpaceCorps/rust-task-manager/releases/latest/download/RustTaskManager-linux-arm64.tar.gz) |
 
 Or with Homebrew:
 
 ```console
-$ brew tap spacecorps/rusttaskmanager https://github.com/SpaceCorps/RustTaskManager
+$ brew tap spacecorps/rusttaskmanager https://github.com/SpaceCorps/rust-task-manager
 $ brew install --cask spacecorps/rusttaskmanager/rust-task-manager
 ```
 
-winget and the Microsoft Store will follow. Every file is built by [GitHub Actions](.github/workflows/release.yml) from this source, and `SHA256SUMS` in each [release](https://github.com/SpaceCorps/RustTaskManager/releases) has the checksums.
+winget and the Microsoft Store will follow. Every file is built by [GitHub Actions](.github/workflows/release.yml) from this source, and `SHA256SUMS` in each [release](https://github.com/SpaceCorps/rust-task-manager/releases) has the checksums.
+
+### Updates
+
+Windows website installations check GitHub for a stable release once a day.
+Open **Settings → About** to check manually or turn daily checks off. GitHub
+receives a standard HTTPS request with no process list or usage data.
+If you have 0.1.0, close it and run the next installer once to get this feature.
+Store editions receive updates through their respective stores.
 
 ## Command line
 

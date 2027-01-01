@@ -140,6 +140,9 @@ pub trait Source {
     fn info(&self) -> Arc<SystemInfo>;
     fn volumes(&self) -> Arc<[Volume]>;
     fn sockets(&self) -> Sockets;
+    fn has_ports(&self) -> bool {
+        true
+    }
     /// Why the latest reading failed, if it did.
     fn error(&self) -> Option<String>;
     /// Calls `read` once with the history.

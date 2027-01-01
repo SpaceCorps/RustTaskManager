@@ -12,10 +12,13 @@ case "${MACOS:-}" in
   *) macos+=" Apple has not checked the app yet, so macOS can block the first start. Allow it under **System Settings > Privacy & Security**." ;;
 esac
 
+windows="The installer is unsigned."
+test -z "${SIGN_ACCOUNT:-}" || windows="The installer is signed by ${SIGN_PUBLISHER:-its publisher}."
+
 cat <<EOF
 **Windows updates** — If you have 0.1.1 or older, close Rust Task Manager and run the matching setup once. From 0.1.2 on, **Update now** in **Settings → About** installs newer versions for you. The app checks GitHub daily, and you can turn that off there.
 
-- **Windows:** \`RustTaskManager-windows-x64-setup.exe\` for Intel and AMD, \`RustTaskManager-windows-arm64-setup.exe\` for Arm. The installer is unsigned. Verify its SHA-256 against \`SHA256SUMS\` before running it.
+- **Windows:** \`RustTaskManager-windows-x64-setup.exe\` for Intel and AMD, \`RustTaskManager-windows-arm64-setup.exe\` for Arm. $windows Verify its SHA-256 against \`SHA256SUMS\` before running it.
 - **macOS:** $macos
 - **Linux:** \`.deb\` or \`.tar.gz\`, \`amd64\` for Intel and AMD, \`arm64\` for Arm.
 

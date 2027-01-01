@@ -164,4 +164,12 @@ limits which processes can be observed, and no administrator access is needed.
 
 ## Windows warning
 
-The setup is not signed, so SmartScreen can warn people who download it in a browser. The Microsoft Store version has no such warning.
+The release signs `rust-task-manager.exe`, `rtm.exe`, the setup and the uninstaller with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/), as SpaceCorps Technology AB. The Microsoft Store signs its own package. SmartScreen can still warn about a new file until enough people have downloaded it.
+
+Set up once:
+
+1. In Microsoft Entra, register an app for GitHub. Add a federated credential for this repository's `main` branch (`repo:SpaceCorps/rust-task-manager:ref:refs/heads/main`). It needs no secret.
+2. Give that app the role **Artifact Signing Certificate Profile Signer** on the certificate profile only.
+3. Add these [Actions variables](https://github.com/SpaceCorps/rust-task-manager/settings/variables/actions): `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `SIGN_ENDPOINT`, `SIGN_ACCOUNT`, `SIGN_PROFILE` and `SIGN_PUBLISHER`.
+
+Without `SIGN_ACCOUNT` the Windows files are published unsigned. With it, a failed signature stops the release.

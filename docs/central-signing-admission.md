@@ -37,8 +37,9 @@ GitHub metadata: immutable caller identity, stable tag and exact source SHA,
 actual current tag and ancestry of main, producer event/workflow and success,
 artifact owner/run/name/digest and expiry. It downloads only that artifact
 and bounds the archive and central directory before parsing, validates exact
-file set, sizes and hashes, and checks each PE executable architecture from
-the file header without running anything. The manifest and all four PE
+file set, sizes and hashes, refuses ZIP64 locator overrides and NUL filename
+aliases, and checks each unsigned PE's architecture/header without running
+anything. This is bounded header admission, not full PE structural validation. The manifest and all four PE
 files require matching GitHub build attestation from the exact producer
 workflow, tag, digest and official issuer, not a self-hosted runner.
 The live tag is checked again after verification.
@@ -92,7 +93,9 @@ These tests never request a real token, sign, run a candidate, or contact a
 network. They exercise strict caller identity, event, ref and source,
 successful exact producer and artifact metadata, duplicate and malformed
 manifest/ZIP rejection, path and byte budgets, and actual PE header machine
-checks. A normal authorized real release candidate must later demonstrate
+checks (including ZIP64 locator and NUL alias denial). A later signing stage
+requires full PE structural validation and a normal authorized real release
+candidate must demonstrate
 the entire GitHub attestation path; offline fixture success is not a
 claim that production admission or signing has been exercised.
 

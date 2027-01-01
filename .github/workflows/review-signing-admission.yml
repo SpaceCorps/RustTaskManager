@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: SpaceCorps/rust-task-manager
-          ref: 2f0baaaf081d8e9ddf2a396cf4ac45ef66db1841
+          ref: c419c614a0c8288e2c96cfe95f7445c233455ce0
           persist-credentials: false
       - name: Test synthetic policy and archive decisions
         run: python3 -B -m unittest discover -s tools/release-admission -v

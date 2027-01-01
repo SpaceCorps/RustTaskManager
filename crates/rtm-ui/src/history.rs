@@ -5,7 +5,7 @@ use crate::{
     glyph::program,
     icons::Icons,
     theme::palette,
-    widgets::{Heading, PAD, ROW, cell, heading, number, title, underline},
+    widgets::{Heading, PAD, ROW, cell, heading, narrow, number, sideways, title, underline},
 };
 use egui::{self, Align, Image, Label, RichText, Sense, Stroke, Ui, Vec2, vec2};
 use egui_extras::{Column, TableBuilder};
@@ -40,11 +40,16 @@ impl Timeline {
         source: &dyn Source,
         icons: &mut dyn Icons,
     ) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for (index, (_, name)) in WINDOWS.iter().enumerate() {
                 ui.selectable_value(&mut self.window, index, *name);
             }
-            ui.add_space(12.0);
+            // A narrow window has no room for the key beside the choice.
+            if narrow(ui) {
+                ui.end_row();
+            } else {
+                ui.add_space(12.0);
+            }
             for (name, color) in [("CPU", palette(ui).cpu), ("Memory", palette(ui).memory)] {
                 chart::key(ui, color, name);
             }
@@ -67,7 +72,7 @@ impl Timeline {
             return;
         };
         let mut back = false;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if self.pinned.is_some() {
                 let at = when(source.now(), shown.moment.at);
                 title(ui, &format!("What was running {at}"));
@@ -76,9 +81,13 @@ impl Timeline {
                     format::percent(shown.cpu),
                     format::percent(shown.memory)
                 ));
-                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                if narrow(ui) {
                     back = ui.button("Back to now").clicked();
-                });
+                } else {
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        back = ui.button("Back to now").clicked();
+                    });
+                }
             } else {
                 title(ui, "Running now");
                 ui.weak("Click a moment in the chart to see what was running then.");
@@ -188,65 +197,72 @@ impl Timeline {
 fn table(ui: &mut Ui, snapshot: &Snapshot, shown: &Pinned, icons: &mut dyn Icons) {
     ui.spacing_mut().item_spacing = Vec2::ZERO;
     let height = 30.0;
-    underline(ui, ui.cursor().top() + height);
-    TableBuilder::new(ui)
-        .id_salt("history")
-        .striped(false)
-        .cell_margin(vec2(PAD, 0.0))
-        .auto_shrink(false)
-        .cell_layout(egui::Layout::left_to_right(Align::Center))
-        .column(Column::exact(320.0))
-        .column(Column::exact(80.0))
-        .column(Column::exact(92.0))
-        .column(Column::exact(100.0))
-        .column(Column::exact(110.0))
-        .column(Column::remainder().clip(true))
-        .header(height, |mut header| {
-            for name in ["Name", "PID", "CPU", "Memory", "Now", "Command line"] {
-                heading(
-                    &mut header,
-                    &Heading {
-                        name,
-                        total: None,
-                        right: matches!(name, "PID" | "CPU" | "Memory"),
-                        sorted: None,
-                        sortable: false,
-                        resizable: false,
-                    },
-                );
-            }
-        })
-        .body(|body| {
-            let top = &shown.moment.top;
-            body.rows(ROW, top.len(), |mut ui| {
-                let usage = &top[ui.index()];
-                cell(&mut ui, false, |ui| {
-                    let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
-                    if let Some(texture) = icons.get(&usage.text.path) {
-                        Image::from_texture(texture).paint_at(ui, rect);
-                    } else {
-                        let fill = palette(ui).heat(0.5);
-                        let line = ui.visuals().weak_text_color();
-                        program(ui.painter(), rect.shrink(1.0), line, fill);
-                    }
-                    ui.add_space(8.0);
-                    ui.add(Label::new(usage.text.title()).truncate());
-                });
-                number(&mut ui, Some(&usage.key.pid.to_string()), None);
-                let share = (usage.cpu / 60.0).sqrt();
-                number(&mut ui, Some(&format::percent(usage.cpu)), Some(share));
-                let share = usage.memory as f32 / snapshot.memory.total.max(1) as f32;
-                let memory = format::bytes(usage.memory);
-                number(&mut ui, Some(&memory), Some((share * 3.0).sqrt()));
-                cell(&mut ui, false, |ui| {
-                    let running = snapshot.find(usage.key).is_some();
-                    ui.weak(if running { "Still running" } else { "Exited" });
-                });
-                ui.col(|ui| {
-                    ui.add(Label::new(RichText::new(&usage.text.command).weak()).truncate());
+    let (name, width) = if narrow(ui) {
+        (160.0, 750.0)
+    } else {
+        (320.0, 0.0)
+    };
+    sideways(ui, "history", width, |ui| {
+        underline(ui, ui.cursor().top() + height);
+        TableBuilder::new(ui)
+            .id_salt("history")
+            .striped(false)
+            .cell_margin(vec2(PAD, 0.0))
+            .auto_shrink(false)
+            .cell_layout(egui::Layout::left_to_right(Align::Center))
+            .column(Column::exact(name))
+            .column(Column::exact(80.0))
+            .column(Column::exact(92.0))
+            .column(Column::exact(100.0))
+            .column(Column::exact(110.0))
+            .column(Column::remainder().clip(true))
+            .header(height, |mut header| {
+                for name in ["Name", "PID", "CPU", "Memory", "Now", "Command line"] {
+                    heading(
+                        &mut header,
+                        &Heading {
+                            name,
+                            total: None,
+                            right: matches!(name, "PID" | "CPU" | "Memory"),
+                            sorted: None,
+                            sortable: false,
+                            resizable: false,
+                        },
+                    );
+                }
+            })
+            .body(|body| {
+                let top = &shown.moment.top;
+                body.rows(ROW, top.len(), |mut ui| {
+                    let usage = &top[ui.index()];
+                    cell(&mut ui, false, |ui| {
+                        let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                        if let Some(texture) = icons.get(&usage.text.path) {
+                            Image::from_texture(texture).paint_at(ui, rect);
+                        } else {
+                            let fill = palette(ui).heat(0.5);
+                            let line = ui.visuals().weak_text_color();
+                            program(ui.painter(), rect.shrink(1.0), line, fill);
+                        }
+                        ui.add_space(8.0);
+                        ui.add(Label::new(usage.text.title()).truncate());
+                    });
+                    number(&mut ui, Some(&usage.key.pid.to_string()), None);
+                    let share = (usage.cpu / 60.0).sqrt();
+                    number(&mut ui, Some(&format::percent(usage.cpu)), Some(share));
+                    let share = usage.memory as f32 / snapshot.memory.total.max(1) as f32;
+                    let memory = format::bytes(usage.memory);
+                    number(&mut ui, Some(&memory), Some((share * 3.0).sqrt()));
+                    cell(&mut ui, false, |ui| {
+                        let running = snapshot.find(usage.key).is_some();
+                        ui.weak(if running { "Still running" } else { "Exited" });
+                    });
+                    ui.col(|ui| {
+                        ui.add(Label::new(RichText::new(&usage.text.command).weak()).truncate());
+                    });
                 });
             });
-        });
+    });
 }
 
 fn when(now: SystemTime, at: SystemTime) -> String {

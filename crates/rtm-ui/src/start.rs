@@ -1,6 +1,6 @@
 //! The question for a command to start.
 
-use crate::widgets::field;
+use crate::widgets::{dialog_width, field};
 use egui::{Button, Frame, Id, Key, Modal, RichText, Ui};
 use rtm_source::{Os, Source};
 
@@ -39,7 +39,8 @@ impl Start {
         let modal = Modal::new(Id::unique("start"))
             .frame(frame)
             .show(ui.ctx(), |ui| {
-                ui.set_width(400.0);
+                let width = dialog_width(ui, 400.0);
+                ui.set_width(width);
                 ui.heading("Run new task");
                 ui.weak(if os == Os::Windows {
                     "Type the name of a program, folder or document to open."
@@ -53,7 +54,7 @@ impl Start {
                     Os::Linux => "firefox",
                 };
                 let id = Id::unique("command");
-                let typed = field(ui, id, &mut self.command, hint, 400.0);
+                let typed = field(ui, id, &mut self.command, hint, width);
                 let enter = typed.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
                 if self.focus {
                     // The first frame only measures the window, and a field in it

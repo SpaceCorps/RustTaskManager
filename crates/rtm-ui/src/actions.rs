@@ -1,7 +1,10 @@
 //! Ends, suspends and reprioritizes processes, after a question where the
 //! action can lose data.
 
-use crate::theme::palette;
+use crate::{
+    theme::palette,
+    widgets::{dialog_width, narrow},
+};
 use egui::{Align2, Area, Button, Frame, Id, Key, Modal, Order, RichText, Sense, Ui, vec2};
 use rtm_model::{Action, Priority, Process, ProcessKey, ProcessState, Snapshot};
 use rtm_source::{Control, Member, Os, Source, Tally};
@@ -204,7 +207,15 @@ impl Actions {
                     ui.horizontal(|ui| {
                         let (dot, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
                         ui.painter().circle_filled(dot.center(), 4.0, color);
-                        ui.label(&notice.text);
+                        if narrow(ui) {
+                            // A long answer wraps, beside the dot and not under it.
+                            ui.vertical(|ui| {
+                                ui.set_max_width(dialog_width(ui, 360.0));
+                                ui.add(egui::Label::new(&notice.text).wrap());
+                            });
+                        } else {
+                            ui.label(&notice.text);
+                        }
                     });
                 });
             });
@@ -224,7 +235,7 @@ impl Actions {
         let modal = Modal::new(Id::unique("confirm"))
             .frame(frame)
             .show(ui.ctx(), |ui| {
-                ui.set_width(380.0);
+                ui.set_width(dialog_width(ui, 380.0));
                 if count == 1 {
                     ui.heading(format!("End {name}?"));
                 } else {

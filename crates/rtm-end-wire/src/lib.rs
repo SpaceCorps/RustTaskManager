@@ -84,7 +84,7 @@ pub fn answer(results: &[Verdict]) -> String {
                         ActionError::Gone => Outcome::Gone,
                         ActionError::Denied => Outcome::Denied,
                         ActionError::Protected => Outcome::Protected,
-                        ActionError::Os(_) => Outcome::Failed,
+                        ActionError::Os(_) | ActionError::Refused(_) => Outcome::Failed,
                     };
                     let message = match error {
                         ActionError::Os(error) => error.to_string(),
@@ -108,11 +108,16 @@ pub fn read_answer(text: &str) -> Result<Vec<Verdict>, String> {
     let answer: Answer = serde_json::from_str(text)
         .map_err(|error| format!("Not an answer to a request to end: {error}"))?;
     let results = answer.results.into_iter().map(|entry| {
+        // A reason of the server's own says more than the usual words.
+        let told = |usual: ActionError| match &entry.message {
+            Some(why) if *why != usual.to_string() => ActionError::Refused(why.clone()),
+            _ => usual,
+        };
         let result = match entry.outcome {
             Outcome::Done => Ok(()),
             Outcome::Gone => Err(ActionError::Gone),
-            Outcome::Denied => Err(ActionError::Denied),
-            Outcome::Protected => Err(ActionError::Protected),
+            Outcome::Denied => Err(told(ActionError::Denied)),
+            Outcome::Protected => Err(told(ActionError::Protected)),
             Outcome::Failed => Err(ActionError::Os(io::Error::other(
                 entry.message.unwrap_or_default(),
             ))),

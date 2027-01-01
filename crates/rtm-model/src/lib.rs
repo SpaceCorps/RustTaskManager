@@ -239,6 +239,8 @@ pub enum ActionError {
     /// The process is one the system needs, or this program itself.
     Protected,
     Os(io::Error),
+    /// Whoever was asked to do it says why it did not, in its own words.
+    Refused(String),
 }
 
 impl fmt::Display for ActionError {
@@ -252,6 +254,7 @@ impl fmt::Display for ActionError {
                 f.write_str("This process is protected, because the system or this app needs it.")
             }
             Self::Os(error) => write!(f, "The system reported an error: {error}"),
+            Self::Refused(why) => f.write_str(why),
         }
     }
 }

@@ -229,11 +229,22 @@ pub fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 
 /// A large value below its name.
 pub fn fact(ui: &mut Ui, name: &str, value: &str, size: f32) {
-    ui.vertical(|ui| {
-        ui.spacing_mut().item_spacing.y = 1.0;
-        let weak = ui.visuals().weak_text_color();
-        ui.label(egui::RichText::new(name).size(12.5).color(weak));
-        ui.label(egui::RichText::new(value).size(size));
+    let weak = ui.visuals().weak_text_color();
+    let measure = |text: &str, size: f32| {
+        let font = egui::FontId::proportional(size);
+        ui.painter().layout_no_wrap(text.into(), font, weak).size()
+    };
+    let (above, below) = (measure(name, 12.5), measure(value, size));
+    // The whole size is asked for at once, so that a wrapping row moves the
+    // fact to its next line instead of breaking its words.
+    let whole = egui::vec2(above.x.max(below.x), above.y + 1.0 + below.y);
+    ui.allocate_ui(whole, |ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 1.0;
+            let name = egui::RichText::new(name).size(12.5).color(weak);
+            ui.add(egui::Label::new(name).extend());
+            ui.add(egui::Label::new(egui::RichText::new(value).size(size)).extend());
+        });
     });
 }
 

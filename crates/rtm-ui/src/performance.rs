@@ -23,6 +23,8 @@ const WINDOW: usize = 60;
 /// Quiet devices should look quiet, so the axis never gets smaller than this.
 const SMALLEST_AXIS: f32 = 128.0 * 1024.0;
 const LARGE: f32 = 20.0;
+/// The width of the names in the list of small values.
+const LIST_NAME: f32 = 130.0;
 
 #[derive(Clone, Default, PartialEq)]
 enum Part {
@@ -503,6 +505,9 @@ impl Page<'_> {
         .into_iter()
         .filter_map(|(name, value)| Some((name, value?)))
         .collect();
+        if facts.is_empty() && list.is_empty() {
+            ui.weak("This GPU reports no readings.");
+        }
         bottom(ui, &facts, &list);
     }
 
@@ -633,36 +638,61 @@ fn frame(ui: &mut Ui, height: f32, color: Color32) -> Rect {
     rect
 }
 
-/// Large values at the left, and a list of small ones at the right.
+/// Large values at the left, and a list of small ones at the right, or below
+/// them where there is no room for both.
 fn bottom(ui: &mut Ui, facts: &[(&str, String)], list: &[(&str, String)]) {
-    ui.horizontal_top(|ui| {
-        let width = ui.available_width() - if list.is_empty() { 0.0 } else { 280.0 };
-        ui.allocate_ui(vec2(width, 0.0), |ui| {
-            ui.with_layout(
-                Layout::left_to_right(Align::Min).with_main_wrap(true),
-                |ui| {
-                    ui.spacing_mut().item_spacing = vec2(30.0, 14.0);
-                    for (name, value) in facts {
-                        fact(ui, name, value, LARGE);
-                    }
-                },
-            );
-        });
-        if !list.is_empty() {
+    let widest = list
+        .iter()
+        .map(|(_, value)| {
+            let font = FontId::proportional(12.5);
+            let color = ui.visuals().text_color();
+            ui.painter()
+                .layout_no_wrap(value.clone(), font, color)
+                .size()
+                .x
+        })
+        .fold(0.0, f32::max);
+    let gap = ui.spacing().item_spacing.x;
+    let left = ui.available_width() - (LIST_NAME + gap + widest) - 20.0 - 2.0 * gap;
+    if list.is_empty() {
+        large_values(ui, facts);
+    } else if left >= 300.0 {
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui(vec2(left, 0.0), |ui| large_values(ui, facts));
             ui.add_space(20.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 3.0;
-                for (name, value) in list {
-                    ui.horizontal(|ui| {
-                        let (rect, _) = ui.allocate_exact_size(vec2(130.0, 17.0), Sense::hover());
-                        let position = rect.left_center();
-                        let color = ui.visuals().weak_text_color();
-                        let font = FontId::proportional(12.5);
-                        ui.painter()
-                            .text(position, Align2::LEFT_CENTER, name, font, color);
-                        ui.label(RichText::new(value).size(12.5));
-                    });
-                }
+            small_values(ui, list);
+        });
+    } else {
+        large_values(ui, facts);
+        ui.add_space(14.0);
+        small_values(ui, list);
+    }
+}
+
+fn large_values(ui: &mut Ui, facts: &[(&str, String)]) {
+    ui.with_layout(
+        Layout::left_to_right(Align::Min).with_main_wrap(true),
+        |ui| {
+            ui.spacing_mut().item_spacing = vec2(30.0, 14.0);
+            for (name, value) in facts {
+                fact(ui, name, value, LARGE);
+            }
+        },
+    );
+}
+
+fn small_values(ui: &mut Ui, list: &[(&str, String)]) {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 3.0;
+        for (name, value) in list {
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(vec2(LIST_NAME, 17.0), Sense::hover());
+                let position = rect.left_center();
+                let color = ui.visuals().weak_text_color();
+                let font = FontId::proportional(12.5);
+                ui.painter()
+                    .text(position, Align2::LEFT_CENTER, name, font, color);
+                ui.label(RichText::new(value).size(12.5));
             });
         }
     });

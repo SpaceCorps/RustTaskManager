@@ -180,6 +180,14 @@ def zip_preflight(archive):
         tail = f.read()
     at = tail.rfind(b"PK\x05\x06")
     require(at >= 0 and at + 22 <= len(tail), "missing ordinary ZIP directory")
+    # Python's ZIP reader probes for a ZIP64 locator exactly 20 bytes
+    # before the classic EOCD, even when classic fields are not sentinels.
+    # Refuse that independent override before ZipFile allocates metadata.
+    eocd = start + at
+    if eocd >= 20:
+        with archive.open("rb") as f:
+            f.seek(eocd - 20)
+            require(f.read(4) != b"PK\x06\x07", "ZIP64 locator is unsupported")
     disk, cd_disk, count_disk, count, cd_size, cd_offset, comment = struct.unpack_from("<HHHHIIH", tail, at + 4)
     require(disk == cd_disk == 0 and count_disk == count == len(FILES) + 1
             and 0 < cd_size <= 65536 and cd_offset + cd_size == start + at
@@ -196,7 +204,8 @@ def extract_candidate(archive, target, expected_digest, tag, source, run_id):
                     "unexpected, missing or duplicate archive entries")
             for info in infos:
                 mode = info.external_attr >> 16
-                require(not info.is_dir() and not info.flag_bits & 1
+                require(info.orig_filename == info.filename
+                        and not info.is_dir() and not info.flag_bits & 1
                         and (stat.S_IFMT(mode) in (0, stat.S_IFREG))
                         and info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
                         "unsupported archive entry type")

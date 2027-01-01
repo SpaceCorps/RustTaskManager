@@ -138,6 +138,43 @@ class PolicyTests(unittest.TestCase):
             with self.assertRaises(a.Refused):
                 a.extract_candidate(archive,out,digest,TAG,SOURCE,RUN)
 
+    def test_zip64_locator_refused_even_when_classic_fields_look_valid(self):
+        files,data=fixture()
+        with tempfile.TemporaryDirectory() as d:
+            archive,out,digest=self.create_zip(Path(d),files,data)
+            raw=archive.read_bytes()
+            at=raw.rfind(b"PK\x05\x06")
+            classic=bytearray(raw[at:])
+            cd_size=struct.unpack_from("<I",classic,12)[0]
+            # The locator makes zipfile consider an independent ZIP64
+            # directory record even though classic counts are exactly five.
+            # Classic size includes the appended record and locator.
+            record=struct.pack("<4sQHHIIQQQQ",b"PK\x06\x06",44,45,45,0,0,5,5,0x10000000,0)
+            locator=struct.pack("<4sIQI",b"PK\x06\x07",0,at,1)
+            struct.pack_into("<I",classic,12,cd_size+len(record)+len(locator))
+            archive.write_bytes(raw[:at]+record+locator+classic)
+            with self.assertRaisesRegex(a.Refused,"ZIP64 locator"):
+                a.zip_preflight(archive)
+
+    def test_nul_suffix_member_cannot_alias_expected_filename(self):
+        files,data=fixture()
+        name="windows-x64/rtm.exe"
+        hostile=name+"Xsuffix"
+        files[hostile]=files.pop(name)
+        with tempfile.TemporaryDirectory() as d:
+            archive,out,digest=self.create_zip(Path(d),files,data)
+            raw=archive.read_bytes()
+            renamed=hostile.encode("ascii")
+            require_count=raw.count(renamed)
+            self.assertEqual(require_count,2) # local and central filenames
+            archive.write_bytes(raw.replace(renamed,name.encode("ascii")+b"\0suffix"))
+            with zipfile.ZipFile(archive) as z:
+                aliased=z.getinfo(name)
+                self.assertEqual(aliased.filename,name)
+                self.assertNotEqual(aliased.orig_filename,aliased.filename)
+            with self.assertRaisesRegex(a.Refused,"unsupported archive entry type"):
+                a.extract_candidate(archive,out,digest,TAG,SOURCE,RUN)
+
     def test_existing_certificate_directory_is_not_unsigned(self):
         files,data=fixture()
         key="windows-x64/rtm.exe"

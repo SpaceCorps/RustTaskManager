@@ -45,7 +45,7 @@ winget and the Microsoft Store will follow. Every file is built by [GitHub Actio
 Windows website installations check GitHub for a stable release once a day.
 Open **Settings → About** to check manually or turn daily checks off. GitHub
 receives a standard HTTPS request with no process list or usage data.
-If you have 0.1.0, close it and run the next installer once to get this feature.
+If you have 0.1.1 or older, close it and run the newest installer once to get this feature.
 Store editions receive updates through their respective stores.
 
 ## Command line

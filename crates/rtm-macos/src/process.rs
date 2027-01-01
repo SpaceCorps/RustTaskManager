@@ -80,6 +80,28 @@ impl Processes {
         Ok(())
     }
 
+    /// The App Sandbox refuses `proc_listallpids`, but not this.
+    #[cfg(feature = "store")]
+    fn list(&mut self) -> io::Result<Vec<c_int>> {
+        /// Size of `kinfo_proc`, and where it has the process ID, on 64 bits.
+        const ENTRY: usize = 648;
+        const PID: usize = 40;
+        let mut pids = std::mem::take(&mut self.pids);
+        pids.clear();
+        let mut query = [libc::CTL_KERN, libc::KERN_PROC, libc::KERN_PROC_ALL];
+        let raw = sysctl(&mut query).ok_or_else(io::Error::last_os_error)?;
+        pids.extend(raw.chunks_exact(ENTRY).filter_map(|entry| {
+            let (pid, _) = entry[PID..].split_first_chunk::<4>()?;
+            Some(c_int::from_ne_bytes(*pid))
+        }));
+        // The app itself always runs, so without it the layout is not as expected.
+        if !pids.contains(&(std::process::id() as c_int)) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(pids)
+    }
+
+    #[cfg(not(feature = "store"))]
     fn list(&mut self) -> io::Result<Vec<c_int>> {
         let mut pids = std::mem::take(&mut self.pids);
         pids.resize(pids.capacity().max(1024), 0);
@@ -142,12 +164,18 @@ impl Processes {
             text: Arc::clone(&known.text),
             state,
             threads: task.map_or(0, |task| task.pti_threadnum.max(0) as u32),
-            cpu_ns: usage.map(|usage| {
-                let time = u128::from(usage.ri_user_time) + u128::from(usage.ri_system_time);
-                (time * u128::from(multiply) / u128::from(divide)) as u64
-            }),
-            // The number that Activity Monitor shows.
-            memory: usage.map(|usage| usage.ri_phys_footprint),
+            // The sandbox only allows the second source.
+            cpu_ns: usage
+                .map(|usage| (usage.ri_user_time, usage.ri_system_time))
+                .or(task.map(|task| (task.pti_total_user, task.pti_total_system)))
+                .map(|(user, system)| {
+                    let time = u128::from(user) + u128::from(system);
+                    (time * u128::from(multiply) / u128::from(divide)) as u64
+                }),
+            // The first one is the number that Activity Monitor shows.
+            memory: usage
+                .map(|usage| usage.ri_phys_footprint)
+                .or(task.map(|task| task.pti_resident_size)),
             io: usage.map(|usage| (usage.ri_diskio_bytesread, usage.ri_diskio_byteswritten)),
             priority: basic.nice.map(Priority::from_nice),
             kernel: pid == 0,

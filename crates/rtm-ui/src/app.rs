@@ -20,8 +20,8 @@ use rtm_model::Snapshot;
 use rtm_source::{Settings, Source};
 
 pub const NAME: &str = "Rust Task Manager";
-/// The height of the second line of the top of a page, in a narrow window.
-const SECOND: f32 = 40.0;
+/// The height of each further line of the top of a page, in a narrow window.
+const LINE: f32 = 40.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
@@ -197,31 +197,48 @@ impl App {
                 return;
             };
             // In a narrow window, what does not fit beside the name of the page
-            // and the commands goes on a second line.
-            let second = narrow(ui)
-                && (self.source.error().is_some()
-                    || (sheet.width() < 452.0
-                        && (self.page.search().is_some() || self.source.settings().paused)));
-            let height = if second { HEADER + SECOND } else { HEADER };
+            // and the commands goes on further lines.
+            let narrow = narrow(ui);
+            let error = self.source.error().is_some();
+            let search = self.page.search();
+            // Without this much, there is no room for the button that ends a
+            // pause beside the name, the commands and the search field.
+            let room = if search.is_some() { 580.0 } else { 452.0 };
+            let paused = self.source.settings().paused;
+            let state_below = narrow && (error || (paused && sheet.width() < room));
+            let find_below = search.filter(|_| narrow && sheet.width() < 452.0);
+            // An error takes a whole line, so the search field goes below it.
+            let lines = match (state_below, find_below.is_some()) {
+                (false, false) => 0.0,
+                (true, true) if error => 2.0,
+                _ => 1.0,
+            };
+            let height = HEADER + lines * LINE;
             let head = Rect::from_min_size(sheet.min, vec2(sheet.width(), height));
             let inside = Rect::from_min_size(sheet.min, vec2(sheet.width(), HEADER))
                 .shrink2(vec2(16.0, 0.0));
             let mut header = ui.new_child(egui::UiBuilder::new().max_rect(inside));
-            self.header(&mut header, snapshot, second);
-            if second {
-                let line = Rect::from_min_max(
-                    pos2(inside.left(), inside.bottom() - 4.0),
-                    pos2(inside.right(), head.bottom() - 6.0),
-                );
-                let mut below = ui.new_child(egui::UiBuilder::new().max_rect(line));
+            self.header(&mut header, snapshot, state_below, find_below.is_some());
+            let line_at = |number: f32| {
+                let top = inside.bottom() - 4.0 + number * LINE;
+                Rect::from_x_y_ranges(inside.x_range(), top..=top + LINE - 2.0)
+            };
+            if state_below {
+                let mut below = ui.new_child(egui::UiBuilder::new().max_rect(line_at(0.0)));
                 below.horizontal_centered(|ui| {
                     self.state(ui);
-                    if self.source.error().is_none()
-                        && let Some(hint) = self.page.search()
-                    {
+                    if let Some(hint) = find_below.filter(|_| !error) {
                         let width = ui.available_width();
                         self.find(ui, hint, width);
                     }
+                });
+            }
+            if let Some(hint) = find_below.filter(|_| error || !state_below) {
+                let number = if state_below { 1.0 } else { 0.0 };
+                let mut below = ui.new_child(egui::UiBuilder::new().max_rect(line_at(number)));
+                below.horizontal_centered(|ui| {
+                    let width = ui.available_width();
+                    self.find(ui, hint, width);
                 });
             }
             ui.painter()
@@ -337,21 +354,21 @@ impl App {
         }
     }
 
-    /// The name of the page, the search field and the commands. With `second`,
-    /// the search field and the state are drawn on a line of their own.
-    fn header(&mut self, ui: &mut Ui, snapshot: &Snapshot, second: bool) {
+    /// The name of the page, the search field and the commands, without what
+    /// is drawn on a line below.
+    fn header(&mut self, ui: &mut Ui, snapshot: &Snapshot, state_below: bool, find_below: bool) {
         let wide = ui.available_width() > 860.0 || self.page.search().is_none();
         ui.horizontal_centered(|ui| {
             let title = RichText::new(self.page.name()).font(fonts::strong(16.0));
             ui.label(title);
-            if !second {
+            if !state_below {
                 self.state(ui);
             }
             let taken = ui.min_rect().right();
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 self.commands(ui, snapshot, wide);
-                let Some(hint) = self.page.search().filter(|_| !second) else {
+                let Some(hint) = self.page.search().filter(|_| !find_below) else {
                     return;
                 };
                 let left = ui.min_rect().left();

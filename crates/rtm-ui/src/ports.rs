@@ -88,7 +88,7 @@ impl Ports {
         let (id, port, address, state, width) = if narrow(ui) {
             ("ports-narrow", 70.0, 150.0, 90.0, 778.0)
         } else {
-            ("ports", 84.0, 200.0, 120.0, 0.0)
+            ("ports", 84.0, 200.0, 120.0, 876.0)
         };
         sideways(ui, id, width, |ui| {
             underline(ui, ui.cursor().top() + height);

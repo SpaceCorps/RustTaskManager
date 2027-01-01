@@ -200,7 +200,7 @@ fn table(ui: &mut Ui, snapshot: &Snapshot, shown: &Pinned, icons: &mut dyn Icons
     let (name, width) = if narrow(ui) {
         (160.0, 750.0)
     } else {
-        (320.0, 0.0)
+        (320.0, 890.0)
     };
     sideways(ui, "history", width, |ui| {
         underline(ui, ui.cursor().top() + height);

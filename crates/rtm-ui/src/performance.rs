@@ -6,8 +6,8 @@ use crate::{
     widgets::{fact, narrow, title},
 };
 use egui::{
-    Align, Align2, Color32, FontId, Label, Layout, Panel, Rect, RichText, Role, ScrollArea, Sense,
-    Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
+    Align, Align2, Color32, FontId, FontSelection, Label, Layout, Panel, Rect, RichText, Role,
+    ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo, WidgetText, pos2, vec2,
 };
 use rtm_history::{DeviceTrack, GpuTrack, History, Track};
 use rtm_model::{Device, Snapshot, percent};
@@ -199,11 +199,20 @@ impl Performance {
                     inner.spacing_mut().item_spacing.y = 1.0;
                     let size = if narrow { 13.0 } else { 14.5 };
                     inner.add(Label::new(RichText::new(name).size(size)).truncate());
-                    let detail = Label::new(RichText::new(detail).small().weak());
+                    let detail = RichText::new(detail).small().weak();
                     inner.add(if narrow {
-                        detail.wrap()
+                        // Two lines are what a card has room for.
+                        let style = inner.style();
+                        let text = WidgetText::from(detail);
+                        let mut text = Arc::unwrap_or_clone(text.into_layout_job(
+                            style,
+                            FontSelection::Default,
+                            Align::Min,
+                        ));
+                        text.wrap.max_rows = 2;
+                        Label::new(text).wrap()
                     } else {
-                        detail.truncate()
+                        Label::new(detail).truncate()
                     });
                     if response.clicked() {
                         self.part = part.clone();

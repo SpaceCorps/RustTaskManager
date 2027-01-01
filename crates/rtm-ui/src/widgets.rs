@@ -29,12 +29,11 @@ pub fn dialog_width(ui: &Ui, wanted: f32) -> f32 {
     wanted.min(ui.ctx().content_rect().width() - 56.0)
 }
 
-/// In a narrow window, a table of at least `width` keeps that width and scrolls
-/// sideways in its own area.
+/// A table whose columns need `width` keeps that width where there is less
+/// room, and scrolls sideways in its own area.
 pub fn sideways(ui: &mut Ui, id: &str, width: f32, add: impl FnOnce(&mut Ui)) {
-    if !narrow(ui) {
-        return add(ui);
-    }
+    // Also where all fits, so that a column keeps its width when the window is
+    // resized past that point.
     ScrollArea::horizontal()
         .id_salt((id, "sideways"))
         .auto_shrink(false)

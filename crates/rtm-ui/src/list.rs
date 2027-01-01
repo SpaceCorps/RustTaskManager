@@ -270,7 +270,7 @@ impl List {
                     "Status",
                     None,
                     false,
-                    Column::exact(if narrow { 56.0 } else { 110.0 }),
+                    Column::exact(if narrow { 72.0 } else { 110.0 }),
                 ),
                 shown(
                     "CPU",
@@ -306,13 +306,14 @@ impl List {
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let narrow = narrow(ui);
         let columns = self.columns(narrow);
-        // The narrow columns keep their own widths.
+        // The narrow columns keep their own widths. The width of a table is
+        // that of its columns and the space on both sides of each.
         let (id, width) = match (self.kind, narrow) {
-            (Kind::Processes, false) => ("processes", 0.0),
-            (Kind::Users, false) => ("users", 0.0),
-            (Kind::Details, false) => ("details", 0.0),
-            (Kind::Processes, true) => ("processes-narrow", 610.0),
-            (Kind::Users, true) => ("users-narrow", 610.0),
+            (Kind::Processes, false) => ("processes", 924.0),
+            (Kind::Users, false) => ("users", 924.0),
+            (Kind::Details, false) => ("details", 1036.0),
+            (Kind::Processes, true) => ("processes-narrow", 626.0),
+            (Kind::Users, true) => ("users-narrow", 626.0),
             (Kind::Details, true) => ("details-narrow", 976.0),
         };
         let mut toggle = None;

@@ -1,0 +1,19 @@
+[package]
+name = "rtm-end-tests"
+description = "Tests of rtm-end, rtm-vital and ending by key"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rtm-end.workspace = true
+rtm-engine.workspace = true
+rtm-model.workspace = true
+rtm-platform.workspace = true
+rtm-vital.workspace = true

@@ -2930,6 +2930,8 @@ version = "0.1.1"
 dependencies = [
  "clap",
  "crossterm",
+ "rtm-end",
+ "rtm-end-wire",
  "rtm-engine",
  "rtm-model",
  "rtm-platform",
@@ -2938,6 +2940,42 @@ dependencies = [
  "rtm-wire",
  "rustc-hash 2.1.5",
  "serde_json",
+]
+
+[[package]]
+name = "rtm-end"
+version = "0.1.1"
+dependencies = [
+ "rtm-model",
+ "rtm-view",
+]
+
+[[package]]
+name = "rtm-end-tests"
+version = "0.1.1"
+dependencies = [
+ "rtm-end",
+ "rtm-engine",
+ "rtm-model",
+ "rtm-platform",
+ "rtm-vital",
+]
+
+[[package]]
+name = "rtm-end-wire"
+version = "0.1.1"
+dependencies = [
+ "rtm-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rtm-end-wire-tests"
+version = "0.1.1"
+dependencies = [
+ "rtm-end-wire",
+ "rtm-model",
 ]
 
 [[package]]
@@ -2955,10 +2993,12 @@ dependencies = [
 name = "rtm-feed"
 version = "0.1.1"
 dependencies = [
+ "rtm-end-wire",
  "rtm-history",
  "rtm-model",
  "rtm-rates",
  "rtm-source",
+ "rtm-vital",
  "rtm-wire",
 ]
 
@@ -3024,6 +3064,7 @@ version = "0.1.1"
 dependencies = [
  "libc",
  "rtm-model",
+ "rtm-sysfs-gpu",
  "rustc-hash 2.1.5",
 ]
 
@@ -3047,6 +3088,7 @@ dependencies = [
  "rtm-linux",
  "rtm-macos",
  "rtm-model",
+ "rtm-vital",
  "rtm-windows",
  "windows-sys 0.101.0",
 ]
@@ -3080,6 +3122,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtm-sysfs-gpu"
+version = "0.1.1"
+dependencies = [
+ "rtm-model",
+]
+
+[[package]]
+name = "rtm-sysfs-gpu-tests"
+version = "0.1.1"
+dependencies = [
+ "rtm-model",
+ "rtm-sysfs-gpu",
+]
+
+[[package]]
 name = "rtm-ui"
 version = "0.1.1"
 dependencies = [
@@ -3107,6 +3164,13 @@ name = "rtm-view-tests"
 version = "0.1.1"
 dependencies = [
  "rtm-view",
+]
+
+[[package]]
+name = "rtm-vital"
+version = "0.1.1"
+dependencies = [
+ "rtm-model",
 ]
 
 [[package]]

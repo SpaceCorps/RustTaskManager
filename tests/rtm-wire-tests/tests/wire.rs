@@ -1,5 +1,5 @@
 use rtm_model::{
-    Connection, CoreTicks, Memory, Priority, ProcessKey, ProcessState, ProcessText, Protocol,
+    Connection, CoreTicks, Gpu, Memory, Priority, ProcessKey, ProcessState, ProcessText, Protocol,
     RawDevice, RawProcess, RawSnapshot, SystemInfo, Volume,
 };
 use rtm_wire::{COMMAND_LIMIT, Contents, decode, encode};
@@ -51,6 +51,16 @@ fn contents(command: String) -> Contents {
                 busy_ns: Some(3),
             }],
             networks: Vec::new(),
+            gpus: vec![Gpu {
+                id: "0000:01:00.0".into(),
+                name: "A GPU".into(),
+                driver: Some("amdgpu".into()),
+                busy: Some(12.0),
+                vram_total: Some(8),
+                temperature: Some(75.5),
+                link_width: Some(16),
+                ..Gpu::default()
+            }],
         },
         volumes: vec![Volume {
             mount: "/".into(),
@@ -88,6 +98,18 @@ fn a_reading_comes_back_as_it_was() {
     assert_eq!(is.priority, was.priority);
     assert!(is.kernel);
     assert_eq!(got.raw.disks[0].busy_ns, Some(3));
+}
+
+#[test]
+fn gpus_come_back_and_older_readings_have_none() {
+    let sent = contents(String::new());
+    let text = encode(&sent).unwrap();
+    assert_eq!(decode(&text).unwrap().raw.gpus, sent.raw.gpus);
+    // What an rtm from before GPUs wrote has no such field at all.
+    let from = text.find("\"gpus\":").unwrap();
+    let to = text.find("\"volumes\":").unwrap();
+    let older = format!("{}{}", &text[..from], &text[to..]);
+    assert!(decode(&older).unwrap().raw.gpus.is_empty());
 }
 
 #[test]

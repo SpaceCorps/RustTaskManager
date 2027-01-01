@@ -2,6 +2,11 @@
 //! asks [`TaskManager::wanted`] what to fetch and when, and hands the text of
 //! `rtm reading` to [`TaskManager::reading`].
 //!
+//! The computer is only looked at until the page calls
+//! [`TaskManager::allow_ending`]. After that it polls [`TaskManager::ending`],
+//! runs `rtm kill --json` for each request, and hands the output to
+//! [`TaskManager::ended`].
+//!
 //! Only builds for the web. Everywhere else this crate is empty.
 
 #![cfg(target_arch = "wasm32")]
@@ -145,6 +150,32 @@ impl TaskManager {
     /// the clipboard itself, which is so without https.
     pub fn copied(&self) -> Option<String> {
         self.copied.borrow_mut().take()
+    }
+
+    /// Offers End task, which the page then has to carry out.
+    #[wasm_bindgen(js_name = allowEnding)]
+    pub fn allow_ending(&self) {
+        self.feed.allow_ending();
+        self.repaint();
+    }
+
+    /// The next request to end processes, as JSON: `id`, `action` (`end` or
+    /// `kill`) and `processes`, each with `pid` and `start`, a string.
+    pub fn ending(&self) -> Option<String> {
+        self.feed.ending()
+    }
+
+    /// Takes over what `rtm kill --json` printed for the request `id`.
+    pub fn ended(&self, id: u32, text: &str) {
+        self.feed.ended(id, text);
+        self.repaint();
+    }
+
+    /// Says why the request `id` has no answer.
+    #[wasm_bindgen(js_name = endFailed)]
+    pub fn end_failed(&self, id: u32, why: String) {
+        self.feed.end_failed(id, why);
+        self.repaint();
     }
 
     /// Why the app stopped, if it did.

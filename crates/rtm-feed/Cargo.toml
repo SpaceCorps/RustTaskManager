@@ -12,8 +12,10 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
+rtm-end-wire.workspace = true
 rtm-history.workspace = true
 rtm-model.workspace = true
 rtm-rates.workspace = true
 rtm-source.workspace = true
+rtm-vital.workspace = true
 rtm-wire.workspace = true

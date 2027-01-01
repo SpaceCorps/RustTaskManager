@@ -22,33 +22,9 @@ pub fn backend() -> io::Result<Box<dyn Backend>> {
     Ok(Box::new(System::new()?))
 }
 
-/// Processes whose end takes the whole session or the machine down.
-#[cfg(target_os = "linux")]
-const VITAL: &[&str] = &[];
-#[cfg(target_os = "macos")]
-const VITAL: &[&str] = &["launchd", "WindowServer", "loginwindow"];
-#[cfg(windows)]
-const VITAL: &[&str] = &[
-    "csrss.exe",
-    "lsass.exe",
-    "Memory Compression",
-    "Registry",
-    "Secure System",
-    "services.exe",
-    "smss.exe",
-    "wininit.exe",
-    "winlogon.exe",
-];
-
 /// Whether [`act`] refuses to touch a process.
 pub fn is_protected(pid: Pid, name: &str, kernel: bool) -> bool {
-    // 0 is the idle task or the kernel. 1 is the first process on Unix, and 4
-    // is the kernel on Windows.
-    let fixed = pid <= 1 || (cfg!(windows) && pid == 4);
-    fixed
-        || kernel
-        || pid == std::process::id()
-        || VITAL.iter().any(|vital| vital.eq_ignore_ascii_case(name))
+    pid == std::process::id() || rtm_vital::is_vital(std::env::consts::OS, pid, name, kernel)
 }
 
 pub fn act(key: ProcessKey, name: &str, kernel: bool, action: Action) -> Result<(), ActionError> {

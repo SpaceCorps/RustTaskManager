@@ -12,6 +12,7 @@ A native task manager for Windows, macOS and Linux. It shows what your computer 
 
 - **Processes** grouped by app or as a tree, with icons, status, CPU, memory, disk use and command line. The shade of a cell shows what is busy.
 - **Performance** pages with a chart for the CPU, every logical processor, memory, each disk and each network adapter.
+- **GPUs, on Linux.** A page for each GPU with use, dedicated and shared memory, temperature, power, clock, PCIe link, driver and VBIOS. The values are those of the AMD driver; other cards are listed with what their driver tells.
 - **History.** Click a moment in the last hour to see the busiest and largest processes at that moment.
 - **Ports.** See which process has a port open, and jump to it.
 - **Users and Details.** What each user runs, and a flat list with PID, status, reads, writes and threads.
@@ -20,7 +21,7 @@ A native task manager for Windows, macOS and Linux. It shows what your computer 
 - **Light and dark**, following the system.
 - **Command line.** `rtm` has the same data as a live view, as tables and as JSON.
 
-Not there yet: GPU use, network use of each process, startup programs, services and temperatures.
+Not there yet: GPUs on Windows and macOS, NVIDIA and Intel GPU values on Linux, network use of each process, startup programs, services and CPU temperatures.
 
 ## Download
 
@@ -54,6 +55,7 @@ $ rtm                          # live view
 $ rtm list firefox -s memory   # search and sort
 $ rtm ports 3000               # who uses port 3000?
 $ rtm kill 4242 --tree         # end a process and all of its children
+$ rtm kill 4242:881200 --json  # only if it is still the process that started then
 $ rtm status --json
 $ rtm bench                    # how fast is all this on my computer?
 ```
@@ -97,6 +99,8 @@ $ cargo test --workspace
 | `rtm-simd` | Search and chart loops for each instruction set |
 | `rtm-linux`, `rtm-windows`, `rtm-macos` | Read and control processes on one system |
 | `rtm-platform` | Picks one of those three, and protects vital processes |
+| `rtm-vital` | Names the processes that must not be ended |
+| `rtm-end`, `rtm-end-wire` | Ends processes by ID and start time, and the JSON to ask for that from elsewhere |
 | `rtm-rates`, `rtm-history` | Turn counters into rates, and keep the last hour |
 | `rtm-engine` | Reads this computer in the background |
 | `rtm-icons` | Finds the icon of a program |
@@ -115,7 +119,10 @@ Tests of the newer crates are in `tests/`, in crates of their own.
 
 `rtm-web` is the same interface compiled to WebAssembly. The page around it fetches the output of `rtm reading` from the
 computer to show, however it can, and hands it over; [Open Runner](https://github.com/SpaceCorps/open-runner) does this.
-Nothing can be ended, reprioritized or started there, so those commands are grey. `packaging/web/build.sh` builds it.
+Nothing can be reprioritized or started there. Ending processes works when the page offers to carry it out: it calls
+`allowEnding()`, takes requests with `ending()`, runs `rtm kill --json` with the `PID:START` of each process (with
+`--force` for a `kill`), and hands the output to `ended(id, text)`, or the reason to `endFailed(id, why)`. Otherwise those
+commands are grey. `packaging/web/build.sh` builds it.
 It carries Noto Sans ([OFL 1.1](crates/rtm-web/fonts/OFL.txt)), as a browser lets no page read its fonts.
 
 To support another system, implement `Backend` from `rtm-model` in a new crate and add it to `rtm-platform`.

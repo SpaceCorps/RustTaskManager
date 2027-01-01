@@ -2,6 +2,7 @@
 
 use crate::{parse, read_again};
 use rtm_model::{CoreTicks, Memory, RawDevice, RawSnapshot, SystemInfo, Volume};
+use rtm_sysfs_gpu::Gpus;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
     ffi::CString,
@@ -22,6 +23,7 @@ pub struct System {
     buffer: Vec<u8>,
     disks: Devices,
     networks: Devices,
+    gpus: Gpus,
 }
 
 impl System {
@@ -34,6 +36,7 @@ impl System {
             buffer: Vec::new(),
             disks: Devices::new(is_disk),
             networks: Devices::new(is_network_adapter),
+            gpus: Gpus::new("/"),
         })
     }
 
@@ -49,6 +52,7 @@ impl System {
             }
         }
         out.memory = memory(read_again(&self.meminfo, &mut self.buffer)?);
+        self.gpus.sample(&mut out.gpus);
 
         out.disks.clear();
         if let Some(file) = &self.diskstats {

@@ -18,6 +18,8 @@ path = "src/main.rs"
 [dependencies]
 clap.workspace = true
 crossterm.workspace = true
+rtm-end.workspace = true
+rtm-end-wire.workspace = true
 rtm-engine.workspace = true
 rtm-model.workspace = true
 rtm-platform.workspace = true

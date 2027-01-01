@@ -17,6 +17,7 @@ fn reading(processes: Vec<RawProcess>, busy: u64, total: u64, received: u64) -> 
         cores: vec![CoreTicks { busy, total }, CoreTicks { busy: 0, total }],
         memory: Memory::default(),
         disks: Vec::new(),
+        gpus: Vec::new(),
         networks: vec![RawDevice {
             name: "en0".into(),
             input: received,

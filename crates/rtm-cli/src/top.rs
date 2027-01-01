@@ -90,7 +90,7 @@ fn draw(snapshot: &Snapshot, query: &Query, limit: Option<usize>) -> io::Result<
     let (width, height) = terminal::size()?;
     let (read, write) = total(&snapshot.disks);
     let (received, sent) = total(&snapshot.networks);
-    let summary = format!(
+    let mut summary = format!(
         "CPU {}   Memory {} of {}   Disk {} read, {} write   Network {} in, {} out",
         format::percent(snapshot.cpu),
         format::bytes(snapshot.memory.used),
@@ -100,6 +100,11 @@ fn draw(snapshot: &Snapshot, query: &Query, limit: Option<usize>) -> io::Result<
         format::rate(received),
         format::rate(sent),
     );
+    for (index, gpu) in snapshot.gpus.iter().enumerate() {
+        if let Some(busy) = gpu.busy {
+            summary += &format!("   GPU {index} {}", format::percent(busy));
+        }
+    }
     // The summary, the header and the help take three lines and an empty one.
     let visible = usize::from(height.saturating_sub(4));
     let table = process_table(snapshot, query, Some(limit.unwrap_or(visible).min(visible)));

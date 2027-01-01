@@ -14,4 +14,5 @@ workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 libc.workspace = true
 rtm-model.workspace = true
+rtm-sysfs-gpu.workspace = true
 rustc-hash.workspace = true

@@ -1,7 +1,9 @@
 //! Plain data types shared by every crate. Nothing here talks to the system.
 
+mod gpu;
 mod snapshot;
 
+pub use gpu::Gpu;
 pub use snapshot::{Device, Process, Snapshot, percent, total};
 
 use std::{fmt, io, net::SocketAddr, sync::Arc, time::SystemTime};
@@ -137,6 +139,8 @@ pub struct RawSnapshot {
     pub memory: Memory,
     pub disks: Vec<RawDevice>,
     pub networks: Vec<RawDevice>,
+    /// Empty where the backend does not read them.
+    pub gpus: Vec<Gpu>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -235,6 +239,8 @@ pub enum ActionError {
     /// The process is one the system needs, or this program itself.
     Protected,
     Os(io::Error),
+    /// Whoever was asked to do it says why it did not, in its own words.
+    Refused(String),
 }
 
 impl fmt::Display for ActionError {
@@ -248,6 +254,7 @@ impl fmt::Display for ActionError {
                 f.write_str("This process is protected, because the system or this app needs it.")
             }
             Self::Os(error) => write!(f, "The system reported an error: {error}"),
+            Self::Refused(why) => f.write_str(why),
         }
     }
 }

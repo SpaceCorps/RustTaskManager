@@ -16,6 +16,7 @@ store = ["rtm-macos/store"]
 
 [dependencies]
 rtm-model.workspace = true
+rtm-vital.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rtm-linux.workspace = true

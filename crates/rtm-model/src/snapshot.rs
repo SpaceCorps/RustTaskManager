@@ -1,6 +1,6 @@
 //! Readings with rates, as the engine hands them to the user interfaces.
 
-use crate::{Memory, Pid, Priority, ProcessKey, ProcessState, ProcessText};
+use crate::{Gpu, Memory, Pid, Priority, ProcessKey, ProcessState, ProcessText};
 use std::{sync::Arc, time::SystemTime};
 
 /// One process, with rates since the previous sample. A value is `None` when
@@ -44,6 +44,7 @@ pub struct Snapshot {
     pub memory: Memory,
     pub disks: Vec<Device>,
     pub networks: Vec<Device>,
+    pub gpus: Vec<Gpu>,
 }
 
 impl Snapshot {

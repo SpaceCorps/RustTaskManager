@@ -1,4 +1,4 @@
-use crate::{COMMAND_LIMIT, Device, Memory, Process, Reading, Socket, VERSION};
+use crate::{COMMAND_LIMIT, Device, Gpu, Memory, Process, Reading, Socket, VERSION};
 use rtm_model::{
     Connection, CoreTicks, Priority, ProcessKey, ProcessState, ProcessText, Protocol, RawDevice,
     RawProcess, RawSnapshot, SystemInfo, Volume,
@@ -74,6 +74,48 @@ fn raw_device(device: Device) -> RawDevice {
     }
 }
 
+fn gpu(gpu: &rtm_model::Gpu) -> Gpu {
+    Gpu {
+        id: gpu.id.to_string(),
+        name: gpu.name.to_string(),
+        driver: gpu.driver.clone(),
+        driver_version: gpu.driver_version.clone(),
+        busy: gpu.busy,
+        vram_used: gpu.vram_used,
+        vram_total: gpu.vram_total,
+        shared_used: gpu.shared_used,
+        shared_total: gpu.shared_total,
+        temperature: gpu.temperature,
+        power: gpu.power,
+        clock_mhz: gpu.clock_mhz,
+        link_speed: gpu.link_speed.clone(),
+        link_width: gpu.link_width,
+        vbios: gpu.vbios.clone(),
+        bus: gpu.bus.clone(),
+    }
+}
+
+fn raw_gpu(gpu: Gpu) -> rtm_model::Gpu {
+    rtm_model::Gpu {
+        id: gpu.id.into(),
+        name: gpu.name.into(),
+        driver: gpu.driver,
+        driver_version: gpu.driver_version,
+        busy: gpu.busy,
+        vram_used: gpu.vram_used,
+        vram_total: gpu.vram_total,
+        shared_used: gpu.shared_used,
+        shared_total: gpu.shared_total,
+        temperature: gpu.temperature,
+        power: gpu.power,
+        clock_mhz: gpu.clock_mhz,
+        link_speed: gpu.link_speed,
+        link_width: gpu.link_width,
+        vbios: gpu.vbios,
+        bus: gpu.bus,
+    }
+}
+
 /// Writes a reading as one line of JSON.
 pub fn encode(contents: &Contents) -> serde_json::Result<String> {
     let raw = &contents.raw;
@@ -145,6 +187,7 @@ pub fn encode(contents: &Contents) -> serde_json::Result<String> {
         },
         disks: raw.disks.iter().map(device).collect(),
         networks: raw.networks.iter().map(device).collect(),
+        gpus: raw.gpus.iter().map(gpu).collect(),
         volumes: contents
             .volumes
             .iter()
@@ -243,6 +286,7 @@ pub fn decode(text: &str) -> Result<Contents, String> {
             },
             disks: reading.disks.into_iter().map(raw_device).collect(),
             networks: reading.networks.into_iter().map(raw_device).collect(),
+            gpus: reading.gpus.into_iter().map(raw_gpu).collect(),
         },
         volumes: reading
             .volumes

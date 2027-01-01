@@ -7,10 +7,12 @@ mod table;
 mod top;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use rtm_end::Target;
+use rtm_end_wire::Verdict;
 use rtm_engine::Sampler;
-use rtm_model::{Action, Pid, Process, Snapshot, total};
+use rtm_model::{Action, Pid, Snapshot, total};
 use rtm_simd::Needle;
-use rtm_view::{Layout, Query, SortKey, descendants, format, rows};
+use rtm_view::{Layout, Query, SortKey, format, rows};
 use rustc_hash::FxHashSet;
 use std::{
     io::{self, Write},
@@ -70,14 +72,19 @@ enum Command {
     },
     /// Ask processes to exit
     Kill {
-        #[arg(required = true)]
-        pids: Vec<Pid>,
+        /// A process ID, or PID:START to end it only if it started then, as
+        /// `rtm list --json` says
+        #[arg(required = true, value_name = "PID[:START]")]
+        pids: Vec<Target>,
         /// End them at once, without a chance to save
         #[arg(short, long)]
         force: bool,
         /// Also end every process that they started
         #[arg(short, long)]
         tree: bool,
+        /// Print what became of each process as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Measure how fast this program reads and searches on this computer
     Bench,
@@ -233,7 +240,12 @@ fn run(command: Command) -> Result<ExitCode> {
             }
         }
         Command::Reading { ports } => print(&reading::read(ports)?)?,
-        Command::Kill { pids, force, tree } => return kill(&pids, force, tree),
+        Command::Kill {
+            pids,
+            force,
+            tree,
+            json,
+        } => return kill(&pids, force, tree, json),
         Command::Bench => print(&bench::run()?)?,
     }
     Ok(ExitCode::SUCCESS)
@@ -319,6 +331,15 @@ fn status(snapshot: &Snapshot, volumes: &[rtm_model::Volume]) -> String {
             format::rate(sent)
         ),
     ]);
+    for (index, gpu) in snapshot.gpus.iter().enumerate() {
+        let mut values = vec![gpu.name.to_string()];
+        values.extend(gpu.busy.map(format::percent));
+        if let Some((now, most)) = gpu.vram_used.zip(gpu.vram_total) {
+            values.push(format!("memory {}", used(now, most)));
+        }
+        values.extend(gpu.temperature.map(format::celsius));
+        table.row([format!("GPU {index}"), values.join(", ")]);
+    }
     for volume in volumes {
         table.row([
             volume.mount.clone(),
@@ -337,44 +358,45 @@ fn status(snapshot: &Snapshot, volumes: &[rtm_model::Volume]) -> String {
     table.without_header()
 }
 
-fn kill(pids: &[Pid], force: bool, tree: bool) -> Result<ExitCode> {
+fn kill(targets: &[Target], force: bool, tree: bool, json: bool) -> Result<ExitCode> {
     let snapshot = Sampler::new(rtm_platform::backend()?).sample()?;
-    let find = |pid: Pid| -> Option<&Process> {
-        snapshot
-            .processes
-            .iter()
-            .find(|process| process.key.pid == pid)
-    };
     let action = if force { Action::Kill } else { Action::End };
-    let mut code = ExitCode::SUCCESS;
-    for &pid in pids {
-        let Some(process) = find(pid) else {
-            eprintln!("rtm: {pid}: no such process");
-            code = ExitCode::FAILURE;
-            continue;
-        };
-        let keys = if tree {
-            descendants(&snapshot, process.key)
-        } else {
-            vec![process.key]
-        };
-        for process in keys.iter().filter_map(|&key| snapshot.find(key)) {
-            let name = table::clean(&process.text.name);
-            match rtm_platform::act(process.key, &process.text.name, process.kernel, action) {
-                Ok(()) => println!(
-                    "{} {name}: {}",
-                    process.key.pid,
-                    if force || cfg!(windows) {
-                        "ended"
-                    } else {
-                        "asked to exit"
-                    }
-                ),
-                Err(error) => {
-                    eprintln!("rtm: {} {name}: {error}", process.key.pid);
-                    code = ExitCode::FAILURE;
+    let ended = rtm_end::end(&snapshot, targets, action, tree, |process, action| {
+        rtm_platform::act(process.key, &process.text.name, process.kernel, action)
+    });
+    let code = if ended.iter().all(|one| one.result.is_ok()) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    };
+    if json {
+        let results: Vec<Verdict> = ended
+            .into_iter()
+            .map(|one| Verdict {
+                pid: one.pid,
+                start: one.start,
+                result: one.result,
+            })
+            .collect();
+        print(&(rtm_end_wire::answer(&results) + "\n"))?;
+        return Ok(code);
+    }
+    for one in ended {
+        let pid = one.pid;
+        match (one.name, one.result) {
+            (Some(name), Ok(())) => println!(
+                "{pid} {}: {}",
+                table::clean(&name),
+                if force || cfg!(windows) {
+                    "ended"
+                } else {
+                    "asked to exit"
                 }
-            }
+            ),
+            (Some(name), Err(error)) => eprintln!("rtm: {pid} {}: {error}", table::clean(&name)),
+            // With a start time, another process may well have the ID now.
+            (None, Err(error)) if one.start.is_some() => eprintln!("rtm: {pid}: {error}"),
+            (None, _) => eprintln!("rtm: {pid}: no such process"),
         }
     }
     Ok(code)

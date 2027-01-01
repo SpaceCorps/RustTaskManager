@@ -41,6 +41,7 @@ fn a_moment_holds_the_busiest_and_the_largest() {
         memory: Memory::default(),
         disks: Vec::new(),
         networks: Vec::new(),
+        gpus: Vec::new(),
     });
     let pids: Vec<u32> = history.moments[0]
         .top

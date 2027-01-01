@@ -9,7 +9,7 @@ use egui::{
     Align, Align2, Color32, FontId, Label, Layout, Panel, Rect, RichText, Role, ScrollArea, Sense,
     Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
 };
-use rtm_history::{DeviceTrack, History};
+use rtm_history::{DeviceTrack, GpuTrack, History, Track};
 use rtm_model::{Device, Snapshot, percent};
 use rtm_source::{Os, Source};
 use rtm_view::{
@@ -23,6 +23,8 @@ const WINDOW: usize = 60;
 /// Quiet devices should look quiet, so the axis never gets smaller than this.
 const SMALLEST_AXIS: f32 = 128.0 * 1024.0;
 const LARGE: f32 = 20.0;
+/// The width of the names in the list of small values.
+const LIST_NAME: f32 = 130.0;
 
 #[derive(Clone, Default, PartialEq)]
 enum Part {
@@ -31,6 +33,7 @@ enum Part {
     Memory,
     Disk(Arc<str>),
     Network(Arc<str>),
+    Gpu(Arc<str>),
 }
 
 pub struct Performance {
@@ -59,6 +62,9 @@ impl Performance {
         match &self.part {
             Part::Disk(name) if gone(&snapshot.disks, name.clone()) => self.part = Part::Cpu,
             Part::Network(name) if gone(&snapshot.networks, name.clone()) => self.part = Part::Cpu,
+            Part::Gpu(id) if snapshot.gpus.iter().all(|gpu| gpu.id != *id) => {
+                self.part = Part::Cpu;
+            }
             _ => {}
         }
         Panel::left("parts")
@@ -89,6 +95,7 @@ impl Performance {
                     Part::Memory => page.memory(ui),
                     Part::Disk(name) => page.disk(ui, &name),
                     Part::Network(name) => page.network(ui, &name),
+                    Part::Gpu(id) => page.gpu(ui, &id),
                 }
                 ui.add_space(16.0);
             });
@@ -131,6 +138,16 @@ impl Performance {
             );
             let part = Part::Network(Arc::clone(&network.name));
             parts.push((part, network.name.to_string(), detail, colors.network));
+        }
+        for (index, gpu) in snapshot.gpus.iter().enumerate() {
+            let mut detail: Vec<String> = gpu.busy.map(format::percent).into_iter().collect();
+            detail.extend(gpu.temperature.map(format::celsius));
+            if detail.is_empty() {
+                detail.push(gpu.name.to_string());
+            }
+            let part = Part::Gpu(Arc::clone(&gpu.id));
+            let name = format!("GPU {index}");
+            parts.push((part, name, detail.join("  "), colors.gpu));
         }
         for (part, name, detail, color) in parts {
             let open = self.part == part;
@@ -191,6 +208,19 @@ fn small(ui: &Ui, rect: Rect, history: &History, part: &Part, color: Color32) {
         }
         Part::Disk(name) => device(&history.disks, name),
         Part::Network(name) => device(&history.networks, name),
+        Part::Gpu(id) => {
+            if let Some(track) = history.gpus.iter().find(|track| track.id == *id) {
+                // A GPU that does not tell how busy it is shows its memory.
+                let busy = track.busy.values();
+                let values = if busy.is_empty() {
+                    track.memory.values()
+                } else {
+                    busy
+                };
+                let lines = [line(values, color, true)];
+                chart::draw(&painter, rect, WINDOW, 100.0, &lines);
+            }
+        }
     }
 }
 
@@ -422,6 +452,79 @@ impl Page<'_> {
         bottom(ui, &facts, &[]);
     }
 
+    fn gpu(&self, ui: &mut Ui, id: &str) {
+        let gpus = &self.snapshot.gpus;
+        let Some((index, gpu)) = gpus.iter().enumerate().find(|(_, gpu)| &*gpu.id == id) else {
+            return;
+        };
+        let color = palette(ui).gpu;
+        head(ui, &format!("GPU {index}"), &gpu.name);
+        if gpu.busy.is_some() {
+            ends(ui, "Utilization", "100%");
+            self.gpu_chart(ui, id, color, |track| &track.busy);
+            ends(ui, &self.span, "0");
+            ui.add_space(8.0);
+        }
+        if let Some((_, total)) = gpu.vram_used.zip(gpu.vram_total) {
+            ends(ui, "Dedicated memory", &format::bytes(total));
+            self.gpu_chart(ui, id, color, |track| &track.memory);
+            ends(ui, &self.span, "0");
+            ui.add_space(8.0);
+        }
+        let memory = |used: Option<u64>, total: Option<u64>| match (used, total) {
+            (Some(used), Some(total)) => Some(format!(
+                "{} / {}",
+                format::bytes(used),
+                format::bytes(total)
+            )),
+            (used, total) => used.or(total).map(format::bytes),
+        };
+        // What the GPU does not tell is left out.
+        let facts: Vec<(&str, String)> = [
+            ("Utilization", gpu.busy.map(format::percent)),
+            ("Dedicated memory", memory(gpu.vram_used, gpu.vram_total)),
+            ("Shared memory", memory(gpu.shared_used, gpu.shared_total)),
+            ("Temperature", gpu.temperature.map(format::celsius)),
+            ("Power", gpu.power.map(format::watts)),
+            ("Clock", gpu.clock_mhz.map(|mhz| format!("{mhz} MHz"))),
+        ]
+        .into_iter()
+        .filter_map(|(name, value)| Some((name, value?)))
+        .collect();
+        let link = match (&gpu.link_speed, gpu.link_width) {
+            (Some(speed), Some(width)) => Some(format!("{speed} x{width}")),
+            (speed, width) => speed.clone().or(width.map(|width| format!("x{width}"))),
+        };
+        let list: Vec<(&str, String)> = [
+            ("Driver", gpu.driver.clone()),
+            ("Driver version", gpu.driver_version.clone()),
+            ("Bus address", gpu.bus.clone()),
+            ("PCIe link", link),
+            ("VBIOS", gpu.vbios.clone()),
+        ]
+        .into_iter()
+        .filter_map(|(name, value)| Some((name, value?)))
+        .collect();
+        if facts.is_empty() && list.is_empty() {
+            ui.weak("This GPU reports no readings.");
+        }
+        bottom(ui, &facts, &list);
+    }
+
+    fn gpu_chart(&self, ui: &mut Ui, id: &str, color: Color32, pick: fn(&GpuTrack) -> &Track) {
+        let rect = frame(ui, 150.0, color);
+        self.source.with_history(|history| {
+            if let Some(track) = history.gpus.iter().find(|track| &*track.id == id) {
+                let line = Line {
+                    values: pick(track).values(),
+                    color,
+                    filled: true,
+                };
+                chart::draw(&ui.painter_at(rect), rect, WINDOW, 100.0, &[line]);
+            }
+        });
+    }
+
     /// A chart with both directions of a device.
     fn rates(
         &self,
@@ -535,36 +638,61 @@ fn frame(ui: &mut Ui, height: f32, color: Color32) -> Rect {
     rect
 }
 
-/// Large values at the left, and a list of small ones at the right.
+/// Large values at the left, and a list of small ones at the right, or below
+/// them where there is no room for both.
 fn bottom(ui: &mut Ui, facts: &[(&str, String)], list: &[(&str, String)]) {
-    ui.horizontal_top(|ui| {
-        let width = ui.available_width() - if list.is_empty() { 0.0 } else { 280.0 };
-        ui.allocate_ui(vec2(width, 0.0), |ui| {
-            ui.with_layout(
-                Layout::left_to_right(Align::Min).with_main_wrap(true),
-                |ui| {
-                    ui.spacing_mut().item_spacing = vec2(30.0, 14.0);
-                    for (name, value) in facts {
-                        fact(ui, name, value, LARGE);
-                    }
-                },
-            );
-        });
-        if !list.is_empty() {
+    let widest = list
+        .iter()
+        .map(|(_, value)| {
+            let font = FontId::proportional(12.5);
+            let color = ui.visuals().text_color();
+            ui.painter()
+                .layout_no_wrap(value.clone(), font, color)
+                .size()
+                .x
+        })
+        .fold(0.0, f32::max);
+    let gap = ui.spacing().item_spacing.x;
+    let left = ui.available_width() - (LIST_NAME + gap + widest) - 20.0 - 2.0 * gap;
+    if list.is_empty() {
+        large_values(ui, facts);
+    } else if left >= 300.0 {
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui(vec2(left, 0.0), |ui| large_values(ui, facts));
             ui.add_space(20.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 3.0;
-                for (name, value) in list {
-                    ui.horizontal(|ui| {
-                        let (rect, _) = ui.allocate_exact_size(vec2(130.0, 17.0), Sense::hover());
-                        let position = rect.left_center();
-                        let color = ui.visuals().weak_text_color();
-                        let font = FontId::proportional(12.5);
-                        ui.painter()
-                            .text(position, Align2::LEFT_CENTER, name, font, color);
-                        ui.label(RichText::new(value).size(12.5));
-                    });
-                }
+            small_values(ui, list);
+        });
+    } else {
+        large_values(ui, facts);
+        ui.add_space(14.0);
+        small_values(ui, list);
+    }
+}
+
+fn large_values(ui: &mut Ui, facts: &[(&str, String)]) {
+    ui.with_layout(
+        Layout::left_to_right(Align::Min).with_main_wrap(true),
+        |ui| {
+            ui.spacing_mut().item_spacing = vec2(30.0, 14.0);
+            for (name, value) in facts {
+                fact(ui, name, value, LARGE);
+            }
+        },
+    );
+}
+
+fn small_values(ui: &mut Ui, list: &[(&str, String)]) {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 3.0;
+        for (name, value) in list {
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(vec2(LIST_NAME, 17.0), Sense::hover());
+                let position = rect.left_center();
+                let color = ui.visuals().weak_text_color();
+                let font = FontId::proportional(12.5);
+                ui.painter()
+                    .text(position, Align2::LEFT_CENTER, name, font, color);
+                ui.label(RichText::new(value).size(12.5));
             });
         }
     });

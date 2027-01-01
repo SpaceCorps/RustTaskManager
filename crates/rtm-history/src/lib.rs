@@ -1,6 +1,6 @@
 //! The last hour: values for the charts, and what was running at each moment.
 
-use rtm_model::{Device, ProcessKey, ProcessText, Snapshot};
+use rtm_model::{Device, Gpu, ProcessKey, ProcessText, Snapshot, percent};
 use std::{collections::VecDeque, sync::Arc, time::SystemTime};
 
 /// One hour at one sample per second.
@@ -49,6 +49,16 @@ pub struct DeviceTrack {
     pub active: Track,
 }
 
+/// The past of one GPU, in percent. A track stays empty for what the GPU does
+/// not tell.
+#[derive(Debug)]
+pub struct GpuTrack {
+    pub id: Arc<str>,
+    pub busy: Track,
+    /// Of the memory of the card.
+    pub memory: Track,
+}
+
 /// What one process used at a past moment.
 #[derive(Clone, Debug)]
 pub struct Usage {
@@ -73,6 +83,7 @@ pub struct History {
     pub memory: Track,
     pub disks: Vec<DeviceTrack>,
     pub networks: Vec<DeviceTrack>,
+    pub gpus: Vec<GpuTrack>,
     pub cores: Vec<Track>,
     pub moments: VecDeque<Moment>,
 }
@@ -85,6 +96,7 @@ impl Default for History {
             memory: track(),
             disks: Vec::new(),
             networks: Vec::new(),
+            gpus: Vec::new(),
             cores: Vec::new(),
             moments: VecDeque::new(),
         }
@@ -97,6 +109,7 @@ impl History {
         self.memory.push(snapshot.memory_percent());
         push_devices(&mut self.disks, &snapshot.disks);
         push_devices(&mut self.networks, &snapshot.networks);
+        push_gpus(&mut self.gpus, &snapshot.gpus);
         self.cores
             .resize_with(snapshot.cores.len(), || Track::new(CORE_SAMPLES));
         for (track, &core) in self.cores.iter_mut().zip(&snapshot.cores) {
@@ -133,6 +146,30 @@ fn push_devices(tracks: &mut Vec<DeviceTrack>, devices: &[Device]) {
         track.output.push(device.output as f32);
         if let Some(active) = device.active {
             track.active.push(active);
+        }
+    }
+}
+
+fn push_gpus(tracks: &mut Vec<GpuTrack>, gpus: &[Gpu]) {
+    tracks.retain(|track| gpus.iter().any(|gpu| gpu.id == track.id));
+    for gpu in gpus {
+        let index = match tracks.iter().position(|track| track.id == gpu.id) {
+            Some(index) => index,
+            None => {
+                tracks.push(GpuTrack {
+                    id: Arc::clone(&gpu.id),
+                    busy: Track::new(MOMENTS),
+                    memory: Track::new(MOMENTS),
+                });
+                tracks.len() - 1
+            }
+        };
+        let track = &mut tracks[index];
+        if let Some(busy) = gpu.busy {
+            track.busy.push(busy);
+        }
+        if let Some((used, total)) = gpu.vram_used.zip(gpu.vram_total) {
+            track.memory.push(percent(used, total));
         }
     }
 }

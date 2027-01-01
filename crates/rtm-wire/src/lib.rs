@@ -28,6 +28,9 @@ pub(crate) struct Reading {
     pub memory: Memory,
     pub disks: Vec<Device>,
     pub networks: Vec<Device>,
+    /// Missing in readings of an older rtm.
+    #[serde(default)]
+    pub gpus: Vec<Gpu>,
     pub volumes: Vec<(String, u64, u64)>,
     /// Missing when the sockets were not asked for.
     pub sockets: Option<Vec<Socket>>,
@@ -69,6 +72,26 @@ pub(crate) struct Device {
     pub input: u64,
     pub output: u64,
     pub busy_ns: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Gpu {
+    pub id: String,
+    pub name: String,
+    pub driver: Option<String>,
+    pub driver_version: Option<String>,
+    pub busy: Option<f32>,
+    pub vram_used: Option<u64>,
+    pub vram_total: Option<u64>,
+    pub shared_used: Option<u64>,
+    pub shared_total: Option<u64>,
+    pub temperature: Option<f32>,
+    pub power: Option<f32>,
+    pub clock_mhz: Option<u32>,
+    pub link_speed: Option<String>,
+    pub link_width: Option<u32>,
+    pub vbios: Option<String>,
+    pub bus: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]

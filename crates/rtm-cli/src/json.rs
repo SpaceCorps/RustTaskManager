@@ -19,6 +19,8 @@ pub fn processes(snapshot: &Snapshot, query: &Query, limit: Option<usize>) -> Re
             let process = &snapshot.processes[row.index];
             json!({
                 "pid": process.key.pid,
+                // Text, as some are too large for the numbers of JavaScript.
+                "start": process.key.start.to_string(),
                 "parent": process.parent,
                 "name": process.text.name,
                 "command": process.text.command,
@@ -56,6 +58,23 @@ pub fn status(snapshot: &Snapshot, volumes: &[Volume]) -> Result<String> {
         },
         "disks": devices(&snapshot.disks, "read_rate", "write_rate"),
         "networks": devices(&snapshot.networks, "receive_rate", "send_rate"),
+        "gpus": snapshot.gpus.iter().map(|gpu| json!({
+            "name": &*gpu.name,
+            "driver": gpu.driver,
+            "driver_version": gpu.driver_version,
+            "busy_percent": gpu.busy,
+            "memory_used": gpu.vram_used,
+            "memory_total": gpu.vram_total,
+            "shared_memory_used": gpu.shared_used,
+            "shared_memory_total": gpu.shared_total,
+            "temperature_celsius": gpu.temperature,
+            "power_watts": gpu.power,
+            "clock_mhz": gpu.clock_mhz,
+            "pcie_link_speed": gpu.link_speed,
+            "pcie_link_width": gpu.link_width,
+            "vbios": gpu.vbios,
+            "bus": gpu.bus,
+        })).collect::<Value>(),
         "volumes": volumes.iter().map(|volume| json!({
             "mount": volume.mount,
             "total": volume.total,

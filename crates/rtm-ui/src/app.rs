@@ -219,6 +219,7 @@ impl App {
         if self.start.show(ui, &*self.source) {
             self.source.refresh();
         }
+        self.actions.answers(&*self.source);
         self.actions.notice(ui);
     }
 
@@ -248,7 +249,7 @@ impl App {
                 self.open(page);
             }
         }
-        if pressed(Key::N) && self.source.control().is_some() {
+        if pressed(Key::N) && self.can_start() {
             self.start.open();
         }
         if pressed(Key::F) && self.page.search().is_some() {
@@ -381,13 +382,30 @@ impl App {
                 self.actions
                     .end(snapshot, &*self.source, target, action, false);
             }
-            divider(ui);
+            // Nothing stands left of the line when new tasks can't be run at all.
+            if self.can_start() || self.source.control().is_none() {
+                divider(ui);
+            }
         }
-        let can = self.source.control().is_some();
+        // Where only ending works, the command is not there at all.
+        if self
+            .source
+            .control()
+            .is_some_and(|control| control.only_ends())
+        {
+            return;
+        }
+        let can = self.can_start();
         let run = command(ui, Glyph::Run, "Run new task", can, wide);
         if self.read_only(run).clicked() {
             self.start.open();
         }
+    }
+
+    fn can_start(&self) -> bool {
+        self.source
+            .control()
+            .is_some_and(|control| !control.only_ends())
     }
 
     /// Says why a command is grey when the computer can only be looked at.

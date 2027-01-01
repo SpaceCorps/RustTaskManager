@@ -438,6 +438,7 @@ mod tests {
             memory: Memory::default(),
             disks: Vec::new(),
             networks: Vec::new(),
+            gpus: Vec::new(),
         }
     }
 

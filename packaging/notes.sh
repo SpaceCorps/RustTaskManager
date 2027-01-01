@@ -13,7 +13,7 @@ case "${MACOS:-}" in
 esac
 
 windows="The installer is unsigned."
-test -z "${SIGN_ACCOUNT:-}" || windows="The installer is signed by ${SIGN_PUBLISHER:-its publisher}."
+test "${GITHUB_REPOSITORY_OWNER:-}" != SpaceCorps || windows="The installer is signed by SpaceCorps Technology AB."
 
 cat <<EOF
 **Windows updates** — If you have 0.1.1 or older, close Rust Task Manager and run the matching setup once. From 0.1.2 on, **Update now** in **Settings → About** installs newer versions for you. The app checks GitHub daily, and you can turn that off there.

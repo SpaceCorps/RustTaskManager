@@ -1,7 +1,10 @@
 # Signs Windows programs with Azure Artifact Signing and checks the signatures.
 #
-#   authenticode.ps1 -Install          download signtool and the signing library (CI)
-#   authenticode.ps1 FILE [FILE...]    sign these files
+#   sign.ps1 -Install          download signtool and the signing library (CI), and
+#                              put these settings in the environment of the job
+#   sign.ps1 FILE [FILE...]    sign these files
+#
+# In a workflow, use the action next to this file.
 #
 # Needs SIGN_ENDPOINT, SIGN_ACCOUNT, SIGN_PROFILE, SIGN_PUBLISHER, SIGNTOOL and
 # SIGN_DLIB, and an Azure CLI that is signed in with the role "Artifact Signing
@@ -34,6 +37,11 @@ if ($Install) {
         "SIGNTOOL=$($signtool.FullName)"
         "SIGN_DLIB=$root\microsoft.artifactsigning.client\bin\x64\Azure.CodeSigning.Dlib.dll"
         "DOTNET_ROOT_X64=$root\dotnet"
+        "SIGN_SCRIPT=$PSCommandPath"
+        "SIGN_ENDPOINT=$env:SIGN_ENDPOINT"
+        "SIGN_ACCOUNT=$env:SIGN_ACCOUNT"
+        "SIGN_PROFILE=$env:SIGN_PROFILE"
+        "SIGN_PUBLISHER=$env:SIGN_PUBLISHER"
     ) | Add-Content $env:GITHUB_ENV
     return
 }
@@ -56,8 +64,7 @@ try {
             "AzurePowerShellCredential", "AzureDeveloperCliCredential", "InteractiveBrowserCredential")
     } | ConvertTo-Json | Set-Content $metadata
 
-    foreach ($file in $Files) {
-        $path = (Resolve-Path $file).Path
+    foreach ($path in (Resolve-Path $Files).Path) {
         for ($try = 1; ; $try++) {
             & $env:SIGNTOOL sign /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 `
                 /dlib $env:SIGN_DLIB /dmdf $metadata.FullName $path

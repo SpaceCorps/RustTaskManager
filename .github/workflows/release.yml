@@ -76,12 +76,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    env:
-      # Without these variables the programs are not signed, and Windows warns.
-      SIGN_ACCOUNT: ${{ vars.SIGN_ACCOUNT }}
-      SIGN_ENDPOINT: ${{ vars.SIGN_ENDPOINT }}
-      SIGN_PROFILE: ${{ vars.SIGN_PROFILE }}
-      SIGN_PUBLISHER: ${{ vars.SIGN_PUBLISHER }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -91,24 +85,13 @@ jobs:
         env:
           RTM_UPDATE_PUBLIC_KEY: ${{ vars.RTM_UPDATE_PUBLIC_KEY }}
       - run: choco install nsis --yes --no-progress
-      - if: env.SIGN_ACCOUNT != ''
-        shell: pwsh
-        run: packaging/windows/authenticode.ps1 -Install
-      # Right before signing: the sign-in from GitHub is only good for minutes
-      # until the first token is fetched.
-      - if: env.SIGN_ACCOUNT != ''
-        uses: azure/login@v3
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Sign the programs
-        if: env.SIGN_ACCOUNT != ''
-        shell: pwsh
-        run: |
-          az account get-access-token --resource https://codesigning.azure.net --output none
-          $bin = "target/${{ matrix.target }}/release"
-          packaging/windows/authenticode.ps1 "$bin/rust-task-manager.exe" "$bin/rtm.exe"
+        if: github.repository_owner == 'SpaceCorps'
+        uses: ./.github/actions/sign-windows
+        with:
+          files: |
+            target/${{ matrix.target }}/release/rust-task-manager.exe
+            target/${{ matrix.target }}/release/rtm.exe
       - name: Build the setup
         shell: bash
         run: |
@@ -116,7 +99,7 @@ jobs:
           mkdir dist
           cd packaging/windows
           sign=()
-          if [[ -n $SIGN_ACCOUNT ]]; then sign=("-DSIGN=$(cygpath -w "$PWD/authenticode.ps1")"); fi
+          if [[ -n ${SIGN_SCRIPT:-} ]]; then sign=("-DSIGN=$SIGN_SCRIPT"); fi
           '/c/Program Files (x86)/NSIS/makensis.exe' "-DVERSION=$version" -DARCH=${{ matrix.arch }} "${sign[@]}" \
             '-DBIN=..\..\target\${{ matrix.target }}\release' \
             "-DOUT=..\\..\\dist\\RustTaskManager-windows-${{ matrix.arch }}-setup.exe" installer.nsi
@@ -219,7 +202,7 @@ jobs:
           elif [ "$draft" = true ]; then
             gh release delete "$TAG" --yes
           fi
-          MACOS=later SIGN_ACCOUNT="${{ vars.SIGN_ACCOUNT }}" SIGN_PUBLISHER="${{ vars.SIGN_PUBLISHER }}" packaging/notes.sh > notes.md
+          MACOS=later packaging/notes.sh > notes.md
           gh release create "$TAG" --target "$COMMIT" --title "Rust Task Manager ${TAG#v}" \
             --notes-file notes.md --generate-notes --latest dist/*
 

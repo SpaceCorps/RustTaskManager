@@ -166,10 +166,24 @@ limits which processes can be observed, and no administrator access is needed.
 
 The release signs `rust-task-manager.exe`, `rtm.exe`, the setup and the uninstaller with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/), as SpaceCorps Technology AB. The Microsoft Store signs its own package. SmartScreen can still warn about a new file until enough people have downloaded it.
 
-Set up once:
+### Signing in any SpaceCorps repository
 
-1. In Microsoft Entra, register an app for GitHub. Add a federated credential for this repository's `main` branch (`repo:SpaceCorps/rust-task-manager:ref:refs/heads/main`). It needs no secret.
-2. Give that app the role **Artifact Signing Certificate Profile Signer** on the certificate profile only.
-3. Add these [Actions variables](https://github.com/SpaceCorps/rust-task-manager/settings/variables/actions): `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `SIGN_ENDPOINT`, `SIGN_ACCOUNT`, `SIGN_PROFILE` and `SIGN_PUBLISHER`.
+There is nothing to set up per repository: no secrets and no variables. Add this to a Windows job that runs for `main` or a `v*` tag:
 
-Without `SIGN_ACCOUNT` the Windows files are published unsigned. With it, a failed signature stops the release.
+```yaml
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # ...build...
+      - uses: SpaceCorps/rust-task-manager/.github/actions/sign-windows@main
+        with:
+          files: |
+            dist/*.exe
+```
+
+The action also sets `SIGN_SCRIPT`, so a later step can sign more files: `& $env:SIGN_SCRIPT file.msi`.
+
+### What allows this
+
+The Entra app `github-codesign` has the role **Artifact Signing Certificate Profile Signer** on the `spacecorps-public` certificate profile. Its two [flexible federated credentials](https://learn.microsoft.com/entra/workload-id/workload-identities-flexible-federated-identity-credentials) accept `main` and `v*` tags of any repository owned by the SpaceCorps organization (ID 200531374). So whoever can push to such a branch or tag can sign as SpaceCorps Technology AB. To stop all signing from GitHub, delete that app.

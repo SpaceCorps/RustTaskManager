@@ -4,6 +4,11 @@
 ; Silent install: setup.exe /S
 
 Unicode true
+; -DSIGN=<.github/actions/sign-windows/sign.ps1> signs the setup and the uninstaller.
+!ifdef SIGN
+  !finalize 'pwsh -NoProfile -File "${SIGN}" "%1"' = 0
+  !uninstfinalize 'pwsh -NoProfile -File "${SIGN}" "%1"' = 0
+!endif
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
 ManifestDPIAware true

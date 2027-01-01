@@ -164,4 +164,26 @@ limits which processes can be observed, and no administrator access is needed.
 
 ## Windows warning
 
-The setup is not signed, so SmartScreen can warn people who download it in a browser. The Microsoft Store version has no such warning.
+The release signs `rust-task-manager.exe`, `rtm.exe`, the setup and the uninstaller with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/), as SpaceCorps Technology AB. The Microsoft Store signs its own package. SmartScreen can still warn about a new file until enough people have downloaded it.
+
+### Signing in any SpaceCorps repository
+
+There is nothing to set up per repository: no secrets and no variables. Add this to a Windows job that runs for `main` or a `v*` tag:
+
+```yaml
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # ...build...
+      - uses: SpaceCorps/rust-task-manager/.github/actions/sign-windows@main
+        with:
+          files: |
+            dist/*.exe
+```
+
+The action also sets `SIGN_SCRIPT`, so a later step can sign more files: `& $env:SIGN_SCRIPT file.msi`.
+
+### What allows this
+
+The Entra app `github-codesign` has the role **Artifact Signing Certificate Profile Signer** on the `spacecorps-public` certificate profile. Its two [flexible federated credentials](https://learn.microsoft.com/entra/workload-id/workload-identities-flexible-federated-identity-credentials) accept `main` and `v*` tags of any repository owned by the SpaceCorps organization (ID 200531374). So whoever can push to such a branch or tag can sign as SpaceCorps Technology AB. To stop all signing from GitHub, delete that app.

@@ -2926,7 +2926,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "crossterm",
@@ -2942,7 +2942,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-history",
  "rtm-model",
@@ -2953,7 +2953,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-feed"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-history",
  "rtm-model",
@@ -2964,7 +2964,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-feed-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-feed",
  "rtm-model",
@@ -2974,7 +2974,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-gui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "eframe",
  "raw-window-handle",
@@ -2997,14 +2997,14 @@ dependencies = [
 
 [[package]]
 name = "rtm-history"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
 ]
 
 [[package]]
 name = "rtm-history-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-history",
  "rtm-model",
@@ -3012,7 +3012,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-icons"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rustc-hash 2.1.5",
  "windows-sys 0.101.0",
@@ -3020,7 +3020,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-linux"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
  "rtm-model",
@@ -3029,7 +3029,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-macos"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
  "rtm-model",
@@ -3038,11 +3038,11 @@ dependencies = [
 
 [[package]]
 name = "rtm-model"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "rtm-platform"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-linux",
  "rtm-macos",
@@ -3053,7 +3053,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-rates"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
  "rustc-hash 2.1.5",
@@ -3061,7 +3061,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-rates-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
  "rtm-rates",
@@ -3069,11 +3069,11 @@ dependencies = [
 
 [[package]]
 name = "rtm-simd"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "rtm-source"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-history",
  "rtm-model",
@@ -3081,7 +3081,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
  "egui_extras",
@@ -3095,7 +3095,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-view"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
  "rtm-simd",
@@ -3104,14 +3104,14 @@ dependencies = [
 
 [[package]]
 name = "rtm-view-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-view",
 ]
 
 [[package]]
 name = "rtm-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "eframe",
  "rtm-feed",
@@ -3124,7 +3124,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-windows"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
  "rustc-hash 2.1.5",
@@ -3134,7 +3134,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-wire"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
  "serde",
@@ -3143,7 +3143,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-wire-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
  "rtm-wire",

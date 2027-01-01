@@ -2944,7 +2944,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-end"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
  "rtm-view",
@@ -2952,7 +2952,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-end-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-end",
  "rtm-engine",
@@ -2963,7 +2963,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-end-wire"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
  "serde",
@@ -2972,7 +2972,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-end-wire-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-end-wire",
  "rtm-model",
@@ -3123,14 +3123,14 @@ dependencies = [
 
 [[package]]
 name = "rtm-sysfs-gpu"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
 ]
 
 [[package]]
 name = "rtm-sysfs-gpu-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
  "rtm-sysfs-gpu",
@@ -3168,7 +3168,7 @@ dependencies = [
 
 [[package]]
 name = "rtm-vital"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rtm-model",
 ]

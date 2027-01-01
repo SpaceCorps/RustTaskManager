@@ -1,4 +1,4 @@
-; Installs RustTaskManager for the current user, without administrator rights.
+; Installs Rust Task Manager for the current user, without administrator rights.
 ;
 ; makensis -DVERSION=0.1.0 -DARCH=x64 -DBIN=<folder with the .exe files> -DOUT=<setup.exe> installer.nsi
 ; Silent install: setup.exe /S
@@ -12,14 +12,17 @@ ManifestDPIAware true
 !include "FileFunc.nsh"
 Var Update
 
-!define NAME "RustTaskManager"
-!define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"
+!define NAME "Rust Task Manager"
+; Version 0.1.0 used this for its folder, registry key and shortcut. Keep it, so
+; that an upgrade replaces that version instead of adding a second one.
+!define ID "RustTaskManager"
+!define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}"
 ; Windows puts this folder on the PATH of every user.
 !define COMMANDS "$LOCALAPPDATA\Microsoft\WindowsApps"
 
 Name "${NAME}"
 OutFile "${OUT}"
-InstallDir "$LOCALAPPDATA\Programs\${NAME}"
+InstallDir "$LOCALAPPDATA\Programs\${ID}"
 InstallDirRegKey HKCU "${UNINSTALL}" "InstallLocation"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${NAME}"
@@ -76,9 +79,9 @@ busy:
   IntOp $2 $2 - 1
   IntCmp $2 0 0 0 wait_for_exit
   StrCmp $Update "yes" 0 +3
-  MessageBox MB_OK|MB_ICONSTOP "Update paused. Close RustTaskManager and rtm, then try again."
+  MessageBox MB_OK|MB_ICONSTOP "Update paused. Close Rust Task Manager and rtm, then try again."
   Abort
-  MessageBox MB_OK|MB_ICONSTOP "Close RustTaskManager and rtm before continuing." /SD IDOK
+  MessageBox MB_OK|MB_ICONSTOP "Close Rust Task Manager and rtm before continuing." /SD IDOK
   Abort
 ready:
 !macroend
@@ -92,6 +95,7 @@ Section "Install"
   SetOutPath "${COMMANDS}"
   File "${BIN}\rtm.exe"
   WriteUninstaller "$INSTDIR\uninstall.exe"
+  Delete "$SMPROGRAMS\${ID}.lnk"
   CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\rust-task-manager.exe"
 
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "${NAME}"
@@ -118,5 +122,6 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   Delete "${COMMANDS}\rtm.exe"
   Delete "$SMPROGRAMS\${NAME}.lnk"
+  Delete "$SMPROGRAMS\${ID}.lnk"
   DeleteRegKey HKCU "${UNINSTALL}"
 SectionEnd

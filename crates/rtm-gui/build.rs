@@ -6,8 +6,8 @@ fn main() {
         let mut resource = winresource::WindowsResource::new();
         resource
             .set_icon("icon.ico")
-            .set("ProductName", "RustTaskManager")
-            .set("FileDescription", "RustTaskManager");
+            .set("ProductName", "Rust Task Manager")
+            .set("FileDescription", "Rust Task Manager");
         if let Err(error) = resource.compile() {
             println!("cargo::warning=The program gets no icon: {error}");
         }

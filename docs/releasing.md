@@ -1,6 +1,6 @@
 # Releasing
 
-Open [Actions > Release](https://github.com/SpaceCorps/RustTaskManager/actions/workflows/release.yml) and select **Run workflow**. That is all. It
+Open [Actions > Release](https://github.com/SpaceCorps/rust-task-manager/actions/workflows/release.yml) and select **Run workflow**. That is all. It
 
 1. raises the version, if the current one is already out,
 2. builds every file, and installs and starts the app on each system,
@@ -22,14 +22,14 @@ If only macOS failed, open the run and select **Re-run failed jobs**.
 | winget | `winget-manifests.tar.gz` |
 | Homebrew | `rust-task-manager.rb` |
 
-A channel whose secrets are missing is skipped. To send a release again, or after a secret was added, run [Actions > Packages](https://github.com/SpaceCorps/RustTaskManager/actions/workflows/packages.yml) with its tag.
+A channel whose secrets are missing is skipped. To send a release again, or after a secret was added, run [Actions > Packages](https://github.com/SpaceCorps/rust-task-manager/actions/workflows/packages.yml) with its tag.
 
 ## Homebrew
 
 This repository is a Homebrew tap by itself: each release updates `Casks/rust-task-manager.rb`. It needs no setup.
 
 ```console
-$ brew tap spacecorps/rusttaskmanager https://github.com/SpaceCorps/RustTaskManager
+$ brew tap spacecorps/rusttaskmanager https://github.com/SpaceCorps/rust-task-manager
 $ brew install --cask spacecorps/rusttaskmanager/rust-task-manager
 ```
 
@@ -42,7 +42,7 @@ $ brew install --cask spacecorps/tap/rust-task-manager
 ## Set up once: winget
 
 1. Create a [classic token](https://github.com/settings/tokens/new?scopes=public_repo&description=RustTaskManager%20packages) with only the scope `public_repo`. winget's tool does not take the newer kind. The pull requests to winget come from the account that owns the token.
-2. Save it as the [Actions secret](https://github.com/SpaceCorps/RustTaskManager/settings/secrets/actions/new) `PACKAGES_TOKEN`.
+2. Save it as the [Actions secret](https://github.com/SpaceCorps/rust-task-manager/settings/secrets/actions/new) `PACKAGES_TOKEN`.
 
 The first pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) asks its author to accept Microsoft's contributor agreement in a comment. A moderator checks a new package by hand. After that this works:
 
@@ -55,8 +55,8 @@ The first pull request to [microsoft/winget-pkgs](https://github.com/microsoft/w
 The Store signs the package itself, so this needs no certificate, and people see no warning.
 
 1. [Open a developer account](https://storedeveloper.microsoft.com) for the company. It is free. Microsoft checks the company, which is fastest with a D-U-N-S number.
-2. In [Partner Center](https://partner.microsoft.com/dashboard), create an **MSIX or PWA app** and reserve the name.
-3. Copy three values from **Product management > Product identity** to [Actions variables](https://github.com/SpaceCorps/RustTaskManager/settings/variables/actions):
+2. In [Partner Center](https://partner.microsoft.com/dashboard), create an **MSIX or PWA app** and reserve the name **Rust Task Manager**.
+3. Copy three values from **Product management > Product identity** to [Actions variables](https://github.com/SpaceCorps/rust-task-manager/settings/variables/actions):
 
    | Variable | Value in Partner Center |
    |---|---|
@@ -145,7 +145,7 @@ The Mac App Store handles all updates. No network entitlement is requested.
    Check the sandbox in Activity Monitor. Do not promise unavailable readings.
 2. In Apple Developer, register the explicit macOS bundle ID
    `com.spacecorpstechnology.rust-task-manager`. In App Store Connect create
-   **RustTaskManager** for macOS in Utilities. Choose **Free (0)** under
+   **Rust Task Manager** for macOS in Utilities. Choose **Free (0)** under
    Pricing and Availability, with manual release. Verify all regions are free.
 3. Install Mac App Store distribution application and installer certificates
    with their private keys in the Mac keychain. Export `MAS_APPLICATION` and

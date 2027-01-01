@@ -1,0 +1,50 @@
+name: Review unsigned Windows signing admission
+
+# Stage 1 only. There is intentionally no Azure login, OIDC permission,
+# protected environment, signing command, release upload, or active caller.
+on:
+  workflow_call:
+    inputs:
+      build_run_id:
+        required: true
+        type: string
+      artifact_id:
+        required: true
+        type: string
+      manifest_sha256:
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  admit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    steps:
+      - name: Check out the exact reviewed central validator, never caller code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SpaceCorps/rust-task-manager
+          ref: c419c614a0c8288e2c96cfe95f7445c233455ce0
+          persist-credentials: false
+      - name: Test synthetic policy and archive decisions
+        run: python3 -B -m unittest discover -s tools/release-admission -v
+      - name: Read-only exact artifact and provenance admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CALLER_REPO: ${{ github.repository }}
+          CALLER_REPO_ID: ${{ github.repository_id }}
+          CALLER_OWNER_ID: ${{ github.repository_owner_id }}
+          CALLER_REF: ${{ github.ref }}
+          CALLER_SHA: ${{ github.sha }}
+          CALLER_EVENT: ${{ github.event_name }}
+          CALLER_WORKFLOW: ${{ github.workflow_ref }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+        run: python3 -B tools/release-admission/admit.py

@@ -10,7 +10,7 @@ use crate::{
     settings,
     start::Start,
     theme::palette,
-    widgets::{HEADER, command, divider, field},
+    widgets::{HEADER, command, divider, field, narrow},
 };
 use egui::{
     self, Align, CentralPanel, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Modifiers,
@@ -20,6 +20,8 @@ use rtm_model::Snapshot;
 use rtm_source::{Settings, Source};
 
 pub const NAME: &str = "Rust Task Manager";
+/// The height of each further line of the top of a page, in a narrow window.
+const LINE: f32 = 40.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
@@ -163,7 +165,11 @@ impl App {
         Panel::left("rail")
             .resizable(false)
             .show_separator_line(false)
-            .exact_size(if self.names { 190.0 } else { 48.0 })
+            .exact_size(if self.names && !narrow(ui) {
+                190.0
+            } else {
+                48.0
+            })
             .frame(outside.inner_margin(Margin::symmetric(4, 0)))
             .show(ui, |ui| self.rail(ui));
         // Listing sockets is slow, so it only runs while they are shown.
@@ -190,10 +196,51 @@ impl App {
                 });
                 return;
             };
-            let head = Rect::from_min_size(sheet.min, vec2(sheet.width(), HEADER));
-            let inside = head.shrink2(vec2(16.0, 0.0));
+            // In a narrow window, what does not fit beside the name of the page
+            // and the commands goes on further lines.
+            let narrow = narrow(ui);
+            let error = self.source.error().is_some();
+            let search = self.page.search();
+            // Without this much, there is no room for the button that ends a
+            // pause beside the name, the commands and the search field.
+            let room = if search.is_some() { 580.0 } else { 452.0 };
+            let paused = self.source.settings().paused;
+            let state_below = narrow && (error || (paused && sheet.width() < room));
+            let find_below = search.filter(|_| narrow && sheet.width() < 452.0);
+            // An error takes a whole line, so the search field goes below it.
+            let lines = match (state_below, find_below.is_some()) {
+                (false, false) => 0.0,
+                (true, true) if error => 2.0,
+                _ => 1.0,
+            };
+            let height = HEADER + lines * LINE;
+            let head = Rect::from_min_size(sheet.min, vec2(sheet.width(), height));
+            let inside = Rect::from_min_size(sheet.min, vec2(sheet.width(), HEADER))
+                .shrink2(vec2(16.0, 0.0));
             let mut header = ui.new_child(egui::UiBuilder::new().max_rect(inside));
-            self.header(&mut header, snapshot);
+            self.header(&mut header, snapshot, state_below, find_below.is_some());
+            let line_at = |number: f32| {
+                let top = inside.bottom() - 4.0 + number * LINE;
+                Rect::from_x_y_ranges(inside.x_range(), top..=top + LINE - 2.0)
+            };
+            if state_below {
+                let mut below = ui.new_child(egui::UiBuilder::new().max_rect(line_at(0.0)));
+                below.horizontal_centered(|ui| {
+                    self.state(ui);
+                    if let Some(hint) = find_below.filter(|_| !error) {
+                        let width = ui.available_width();
+                        self.find(ui, hint, width);
+                    }
+                });
+            }
+            if let Some(hint) = find_below.filter(|_| error || !state_below) {
+                let number = if state_below { 1.0 } else { 0.0 };
+                let mut below = ui.new_child(egui::UiBuilder::new().max_rect(line_at(number)));
+                below.horizontal_centered(|ui| {
+                    let width = ui.available_width();
+                    self.find(ui, hint, width);
+                });
+            }
             ui.painter()
                 .hline(sheet.x_range(), head.bottom() - 0.5, line);
             let table = matches!(
@@ -257,11 +304,39 @@ impl App {
         }
     }
 
+    /// Says that updates are paused, or why there are none.
+    fn state(&mut self, ui: &mut Ui) {
+        if self.source.settings().paused {
+            ui.add_space(6.0);
+            if ui.button("Paused. Continue").clicked() {
+                self.pause(false);
+            }
+        }
+        if let Some(error) = self.source.error() {
+            let text = RichText::new(format!("Can't read the system: {error}"));
+            let text = text.color(palette(ui).bad);
+            if narrow(ui) {
+                ui.add(egui::Label::new(text).truncate());
+            } else {
+                ui.label(text);
+            }
+        }
+    }
+
+    fn find(&mut self, ui: &mut Ui, hint: &str, width: f32) {
+        let search = field(ui, Id::unique("search"), &mut self.search, hint, width);
+        if search.has_focus() && ui.input(|input| input.key_pressed(Key::Escape)) {
+            self.search.clear();
+        }
+    }
+
     /// The symbols at the left edge.
     fn rail(&mut self, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 4.0;
         ui.add_space(6.0);
-        if entry(ui, Glyph::Menu, "Menu", false, false).clicked() {
+        // A narrow window has no room for the names beside the symbols.
+        let names = self.names && !narrow(ui);
+        if !narrow(ui) && entry(ui, Glyph::Menu, "Menu", false, false).clicked() {
             self.names = !self.names;
         }
         for page in Page::ALL {
@@ -272,43 +347,35 @@ impl App {
                 let rest = ui.available_height() - 46.0;
                 ui.add_space(rest.max(0.0));
             }
-            let response = entry(ui, page.glyph(), page.name(), self.page == page, self.names);
+            let response = entry(ui, page.glyph(), page.name(), self.page == page, names);
             if response.clicked() {
                 self.open(page);
             }
         }
     }
 
-    /// The name of the page, the search field and the commands.
-    fn header(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
+    /// The name of the page, the search field and the commands, without what
+    /// is drawn on a line below.
+    fn header(&mut self, ui: &mut Ui, snapshot: &Snapshot, state_below: bool, find_below: bool) {
         let wide = ui.available_width() > 860.0 || self.page.search().is_none();
         ui.horizontal_centered(|ui| {
             let title = RichText::new(self.page.name()).font(fonts::strong(16.0));
             ui.label(title);
-            if self.source.settings().paused {
-                ui.add_space(6.0);
-                if ui.button("Paused. Continue").clicked() {
-                    self.pause(false);
-                }
-            }
-            if let Some(error) = self.source.error() {
-                ui.colored_label(palette(ui).bad, format!("Can't read the system: {error}"));
+            if !state_below {
+                self.state(ui);
             }
             let taken = ui.min_rect().right();
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 self.commands(ui, snapshot, wide);
-                let Some(hint) = self.page.search() else {
+                let Some(hint) = self.page.search().filter(|_| !find_below) else {
                     return;
                 };
                 let left = ui.min_rect().left();
                 let free = left - taken - 40.0;
                 let width = free.clamp(120.0, 340.0);
                 ui.add_space(20.0 + (free - width) / 2.0);
-                let search = field(ui, Id::unique("search"), &mut self.search, hint, width);
-                if search.has_focus() && ui.input(|input| input.key_pressed(Key::Escape)) {
-                    self.search.clear();
-                }
+                self.find(ui, hint, width);
             });
         });
     }

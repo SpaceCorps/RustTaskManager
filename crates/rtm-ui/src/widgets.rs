@@ -6,8 +6,8 @@ use crate::{
     theme::palette,
 };
 use egui::{
-    Align2, CornerRadius, FontId, Frame, Id, Margin, Rect, Response, Role, Sense, Stroke,
-    StrokeKind, TextEdit, TextStyle, Ui, Vec2, WidgetInfo, pos2, vec2,
+    Align2, CornerRadius, FontId, Frame, Id, Margin, Rect, Response, Role, ScrollArea, Sense,
+    Stroke, StrokeKind, TextEdit, TextStyle, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 use egui_extras::TableRow;
 
@@ -17,6 +17,31 @@ pub const HEADER: f32 = 52.0;
 pub const ROW: f32 = 25.0;
 /// Free space on both sides of a cell.
 pub const PAD: f32 = 9.0;
+
+/// Whether the window is narrower than the desktop app can be made, as a frame
+/// in a web page or a phone can be. Only then are things laid out differently.
+pub fn narrow(ui: &Ui) -> bool {
+    ui.ctx().content_rect().width() < 760.0
+}
+
+/// The width of a dialog that should be `wanted` wide, with room for its frame.
+pub fn dialog_width(ui: &Ui, wanted: f32) -> f32 {
+    wanted.min(ui.ctx().content_rect().width() - 56.0)
+}
+
+/// A table whose columns need `width` keeps that width where there is less
+/// room, and scrolls sideways in its own area.
+pub fn sideways(ui: &mut Ui, id: &str, width: f32, add: impl FnOnce(&mut Ui)) {
+    // Also where all fits, so that a column keeps its width when the window is
+    // resized past that point.
+    ScrollArea::horizontal()
+        .id_salt((id, "sideways"))
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width().max(width));
+            add(ui);
+        });
+}
 
 /// A flat button with a symbol, and a name if there is room for it.
 pub fn command(ui: &mut Ui, glyph: Glyph, name: &str, enabled: bool, wide: bool) -> Response {

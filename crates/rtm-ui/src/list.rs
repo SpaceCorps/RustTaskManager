@@ -5,7 +5,7 @@ use crate::{
     glyph::{chevron, program},
     icons::Icons,
     theme::palette,
-    widgets::{Heading, PAD, ROW, cell, heading, number, underline},
+    widgets::{Heading, PAD, ROW, cell, heading, narrow, number, sideways, underline},
 };
 use egui::{
     self, Align, Image, Key, Label, Modifiers, RichText, Sense, TextWrapMode, Ui, Vec2, vec2,
@@ -220,7 +220,7 @@ impl List {
         self.rows_of = None;
     }
 
-    fn columns(&self) -> Vec<Shown> {
+    fn columns(&self, narrow: bool) -> Vec<Shown> {
         let name = match self.kind {
             Kind::Processes => "Name",
             Kind::Users => "User",
@@ -252,7 +252,7 @@ impl List {
         };
         if self.kind == Kind::Details {
             vec![
-                wide(name, name_key, 200.0),
+                wide(name, name_key, if narrow { 140.0 } else { 200.0 }),
                 shown("PID", Some(SortKey::Pid), true, Column::exact(56.0)),
                 shown("Status", None, false, Column::exact(92.0)),
                 wide("User name", SortKey::User, 96.0),
@@ -265,11 +265,31 @@ impl List {
             ]
         } else {
             vec![
-                wide(name, name_key, 330.0),
-                shown("Status", None, false, Column::exact(110.0)),
-                shown("CPU", Some(SortKey::Cpu), true, Column::exact(92.0)),
-                shown("Memory", Some(SortKey::Memory), true, Column::exact(100.0)),
-                shown("Disk", Some(SortKey::Io), true, Column::exact(104.0)),
+                wide(name, name_key, if narrow { 140.0 } else { 330.0 }),
+                shown(
+                    "Status",
+                    None,
+                    false,
+                    Column::exact(if narrow { 72.0 } else { 110.0 }),
+                ),
+                shown(
+                    "CPU",
+                    Some(SortKey::Cpu),
+                    true,
+                    Column::exact(if narrow { 52.0 } else { 92.0 }),
+                ),
+                shown(
+                    "Memory",
+                    Some(SortKey::Memory),
+                    true,
+                    Column::exact(if narrow { 80.0 } else { 100.0 }),
+                ),
+                shown(
+                    "Disk",
+                    Some(SortKey::Io),
+                    true,
+                    Column::exact(if narrow { 90.0 } else { 104.0 }),
+                ),
                 command,
             ]
         }
@@ -283,92 +303,100 @@ impl List {
             .and_then(|selected| self.rows.iter().position(|row| is(snapshot, row, selected)));
         let details = self.kind == Kind::Details;
         let height = if details { 34.0 } else { 56.0 };
-        underline(ui, ui.cursor().top() + height);
         ui.spacing_mut().item_spacing = Vec2::ZERO;
-        let columns = self.columns();
-        let id = match self.kind {
-            Kind::Processes => "processes",
-            Kind::Users => "users",
-            Kind::Details => "details",
+        let narrow = narrow(ui);
+        let columns = self.columns(narrow);
+        // The narrow columns keep their own widths. The width of a table is
+        // that of its columns and the space on both sides of each.
+        let (id, width) = match (self.kind, narrow) {
+            (Kind::Processes, false) => ("processes", 924.0),
+            (Kind::Users, false) => ("users", 924.0),
+            (Kind::Details, false) => ("details", 1036.0),
+            (Kind::Processes, true) => ("processes-narrow", 626.0),
+            (Kind::Users, true) => ("users-narrow", 626.0),
+            (Kind::Details, true) => ("details-narrow", 976.0),
         };
-        let mut table = TableBuilder::new(ui)
-            .id_salt(id)
-            .striped(false)
-            .sense(Sense::click())
-            .cell_margin(vec2(PAD, 0.0))
-            .auto_shrink(false)
-            .cell_layout(egui::Layout::left_to_right(Align::Center));
-        for column in &columns {
-            table = table.column(column.column);
-        }
-        if let Some(row) = reveal {
-            table = table.scroll_to_row(row, None);
-        }
         let mut toggle = None;
-        table
-            .header(height, |mut header| {
-                for column in &columns {
-                    let sorted = column.key == Some(self.query.sort) && column.name != "Write";
-                    let clicked = heading(
-                        &mut header,
-                        &Heading {
-                            name: column.name,
-                            total: (!details).then(|| sum(column.name, snapshot)).flatten(),
-                            right: column.right,
-                            sorted: sorted.then_some(self.query.descending),
-                            sortable: column.key.is_some(),
-                            resizable: column.resizable,
-                        },
-                    );
-                    if let Some(key) = column.key.filter(|_| clicked) {
-                        self.query.descending = if key == self.query.sort {
-                            !self.query.descending
-                        } else {
-                            key.starts_descending()
-                        };
-                        self.query.sort = key;
-                        self.rows_of = None;
-                    }
-                }
-            })
-            .body(|body| {
-                body.rows(ROW, self.rows.len(), |mut ui| {
-                    let row = self.rows[ui.index()];
-                    let process = &snapshot.processes[row.index];
-                    let this = selection(snapshot, &row);
-                    ui.set_selected(self.selected == Some(this));
-                    let title = match self.kind {
-                        Kind::Details => &process.text.name,
-                        Kind::Users if row.group && process.text.user.is_empty() => {
-                            "The system or another user"
+        sideways(ui, id, width, |ui| {
+            underline(ui, ui.cursor().top() + height);
+            let mut table = TableBuilder::new(ui)
+                .id_salt(id)
+                .striped(false)
+                .sense(Sense::click())
+                .cell_margin(vec2(PAD, 0.0))
+                .auto_shrink(false)
+                .cell_layout(egui::Layout::left_to_right(Align::Center));
+            for column in &columns {
+                table = table.column(column.column);
+            }
+            if let Some(row) = reveal {
+                table = table.scroll_to_row(row, None);
+            }
+            table
+                .header(height, |mut header| {
+                    for column in &columns {
+                        let sorted = column.key == Some(self.query.sort) && column.name != "Write";
+                        let clicked = heading(
+                            &mut header,
+                            &Heading {
+                                name: column.name,
+                                total: (!details).then(|| sum(column.name, snapshot)).flatten(),
+                                right: column.right,
+                                sorted: sorted.then_some(self.query.descending),
+                                sortable: column.key.is_some(),
+                                resizable: column.resizable,
+                            },
+                        );
+                        if let Some(key) = column.key.filter(|_| clicked) {
+                            self.query.descending = if key == self.query.sort {
+                                !self.query.descending
+                            } else {
+                                key.starts_descending()
+                            };
+                            self.query.sort = key;
+                            self.rows_of = None;
                         }
-                        Kind::Users if row.group => &process.text.user,
-                        _ => process.text.title(),
-                    };
-                    let clicked = name(&mut ui, process, &row, title, &mut *context.icons);
-                    if details {
-                        detail_cells(&mut ui, process);
-                    } else {
-                        heat_cells(&mut ui, process, &row, snapshot.memory);
                     }
-                    command(&mut ui, process, &row);
-                    if clicked {
-                        toggle = Some(process.key);
-                    }
-                    let response = ui.response();
-                    if response.clicked() || response.secondary_clicked() {
-                        self.selected = Some(this);
-                    }
-                    if response.double_clicked() && row.open.is_some() {
-                        toggle = Some(process.key);
-                    }
-                    // The rows can move while the menu is open, so it acts on what
-                    // was selected when it opened, and not on this row.
-                    response.context_menu(|ui| {
-                        self.menu(ui, snapshot, context.source, context.actions);
+                })
+                .body(|body| {
+                    body.rows(ROW, self.rows.len(), |mut ui| {
+                        let row = self.rows[ui.index()];
+                        let process = &snapshot.processes[row.index];
+                        let this = selection(snapshot, &row);
+                        ui.set_selected(self.selected == Some(this));
+                        let title = match self.kind {
+                            Kind::Details => &process.text.name,
+                            Kind::Users if row.group && process.text.user.is_empty() => {
+                                "The system or another user"
+                            }
+                            Kind::Users if row.group => &process.text.user,
+                            _ => process.text.title(),
+                        };
+                        let clicked = name(&mut ui, process, &row, title, &mut *context.icons);
+                        if details {
+                            detail_cells(&mut ui, process);
+                        } else {
+                            heat_cells(&mut ui, process, &row, snapshot.memory);
+                        }
+                        command(&mut ui, process, &row);
+                        if clicked {
+                            toggle = Some(process.key);
+                        }
+                        let response = ui.response();
+                        if response.clicked() || response.secondary_clicked() {
+                            self.selected = Some(this);
+                        }
+                        if response.double_clicked() && row.open.is_some() {
+                            toggle = Some(process.key);
+                        }
+                        // The rows can move while the menu is open, so it acts on what
+                        // was selected when it opened, and not on this row.
+                        response.context_menu(|ui| {
+                            self.menu(ui, snapshot, context.source, context.actions);
+                        });
                     });
                 });
-            });
+        });
         if let Some(key) = toggle {
             self.toggle(key);
         }

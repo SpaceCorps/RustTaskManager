@@ -2,7 +2,7 @@
 
 use crate::{
     theme::palette,
-    widgets::{Heading, PAD, ROW, cell, heading, number, underline},
+    widgets::{Heading, PAD, ROW, cell, heading, narrow, number, sideways, underline},
 };
 use egui::{Align, Label, Layout, Ui, Vec2, vec2};
 use egui_extras::{Column, TableBuilder};
@@ -84,81 +84,89 @@ impl Ports {
         }
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let height = 34.0;
-        underline(ui, ui.cursor().top() + height);
-        TableBuilder::new(ui)
-            .cell_margin(vec2(PAD, 0.0))
-            .auto_shrink(false)
-            .id_salt("ports")
-            .striped(false)
-            .cell_layout(Layout::left_to_right(Align::Center))
-            .column(Column::exact(84.0))
-            .column(Column::exact(84.0))
-            .column(Column::initial(200.0).clip(true).resizable(true))
-            .column(Column::initial(200.0).clip(true).resizable(true))
-            .column(Column::exact(120.0))
-            .column(Column::remainder().clip(true))
-            .header(height, |mut header| {
-                for name in [
-                    "Port",
-                    "Protocol",
-                    "Address",
-                    "Connected to",
-                    "State",
-                    "Process",
-                ] {
-                    heading(
-                        &mut header,
-                        &Heading {
-                            name,
-                            total: None,
-                            right: name == "Port",
-                            sorted: (name == "Port").then_some(false),
-                            sortable: false,
-                            resizable: matches!(name, "Address" | "Connected to"),
-                        },
-                    );
-                }
-            })
-            .body(|body| {
-                body.rows(ROW, shown.len(), |mut ui| {
-                    let connection = shown[ui.index()];
-                    let address = connection.local.ip();
-                    number(&mut ui, Some(&connection.local.port().to_string()), None);
-                    cell(&mut ui, false, |ui| {
-                        ui.weak(connection.protocol.label());
-                    });
-                    cell(&mut ui, false, |ui| {
-                        let text = address.to_string();
-                        let response = ui.add(Label::new(text).truncate());
-                        if address.is_unspecified() {
-                            response.on_hover_text("Every address of this computer");
-                        }
-                    });
-                    cell(&mut ui, false, |ui| {
-                        if let Some(remote) = connection.remote {
-                            ui.add(Label::new(remote.to_string()).truncate());
-                        }
-                    });
-                    cell(&mut ui, false, |ui| {
-                        ui.weak(connection.state);
-                    });
-                    ui.col(|ui| match (owner(connection), connection.pid) {
-                        (Some(process), _) => {
-                            if ui.link(process.text.title()).clicked() {
-                                wanted = Some(process.key);
+        // The narrow columns keep their own widths.
+        let (id, port, address, state, width) = if narrow(ui) {
+            ("ports-narrow", 70.0, 150.0, 90.0, 778.0)
+        } else {
+            ("ports", 84.0, 200.0, 120.0, 876.0)
+        };
+        sideways(ui, id, width, |ui| {
+            underline(ui, ui.cursor().top() + height);
+            TableBuilder::new(ui)
+                .cell_margin(vec2(PAD, 0.0))
+                .auto_shrink(false)
+                .id_salt(id)
+                .striped(false)
+                .cell_layout(Layout::left_to_right(Align::Center))
+                .column(Column::exact(port))
+                .column(Column::exact(port))
+                .column(Column::initial(address).clip(true).resizable(true))
+                .column(Column::initial(address).clip(true).resizable(true))
+                .column(Column::exact(state))
+                .column(Column::remainder().clip(true))
+                .header(height, |mut header| {
+                    for name in [
+                        "Port",
+                        "Protocol",
+                        "Address",
+                        "Connected to",
+                        "State",
+                        "Process",
+                    ] {
+                        heading(
+                            &mut header,
+                            &Heading {
+                                name,
+                                total: None,
+                                right: name == "Port",
+                                sorted: (name == "Port").then_some(false),
+                                sortable: false,
+                                resizable: matches!(name, "Address" | "Connected to"),
+                            },
+                        );
+                    }
+                })
+                .body(|body| {
+                    body.rows(ROW, shown.len(), |mut ui| {
+                        let connection = shown[ui.index()];
+                        let address = connection.local.ip();
+                        number(&mut ui, Some(&connection.local.port().to_string()), None);
+                        cell(&mut ui, false, |ui| {
+                            ui.weak(connection.protocol.label());
+                        });
+                        cell(&mut ui, false, |ui| {
+                            let text = address.to_string();
+                            let response = ui.add(Label::new(text).truncate());
+                            if address.is_unspecified() {
+                                response.on_hover_text("Every address of this computer");
                             }
-                            ui.add_space(8.0);
-                            ui.weak(process.key.pid.to_string());
-                        }
-                        (None, Some(pid)) => {
-                            ui.weak(pid.to_string());
-                        }
-                        (None, None) => {
-                            ui.weak("Not shown without more rights");
-                        }
+                        });
+                        cell(&mut ui, false, |ui| {
+                            if let Some(remote) = connection.remote {
+                                ui.add(Label::new(remote.to_string()).truncate());
+                            }
+                        });
+                        cell(&mut ui, false, |ui| {
+                            ui.weak(connection.state);
+                        });
+                        ui.col(|ui| match (owner(connection), connection.pid) {
+                            (Some(process), _) => {
+                                if ui.link(process.text.title()).clicked() {
+                                    wanted = Some(process.key);
+                                }
+                                ui.add_space(8.0);
+                                ui.weak(process.key.pid.to_string());
+                            }
+                            (None, Some(pid)) => {
+                                ui.weak(pid.to_string());
+                            }
+                            (None, None) => {
+                                ui.weak("Not shown without more rights");
+                            }
+                        });
                     });
                 });
-            });
+        });
         wanted
     }
 

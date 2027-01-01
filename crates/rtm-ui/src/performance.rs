@@ -3,11 +3,11 @@
 use crate::{
     chart::{self, Line},
     theme::palette,
-    widgets::{fact, title},
+    widgets::{fact, narrow, title},
 };
 use egui::{
-    Align, Align2, Color32, FontId, Label, Layout, Panel, Rect, RichText, Role, ScrollArea, Sense,
-    Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
+    Align, Align2, Color32, FontId, FontSelection, Label, Layout, Panel, Rect, RichText, Role,
+    ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo, WidgetText, pos2, vec2,
 };
 use rtm_history::{DeviceTrack, GpuTrack, History, Track};
 use rtm_model::{Device, Snapshot, percent};
@@ -67,23 +67,36 @@ impl Performance {
             }
             _ => {}
         }
-        Panel::left("parts")
-            .resizable(false)
-            .show_separator_line(false)
-            .exact_size(236.0)
-            .frame(egui::Frame::NONE)
-            .show(ui, |ui| {
-                ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    self.parts(ui, snapshot, source);
+        // Where the list would leave no room for the page, it goes above it.
+        let narrow = narrow(ui);
+        let above = narrow && ui.available_width() < 520.0;
+        if !above {
+            Panel::left("parts")
+                .resizable(false)
+                .show_separator_line(false)
+                .exact_size(if narrow { 200.0 } else { 236.0 })
+                .frame(egui::Frame::NONE)
+                .show(ui, |ui| {
+                    ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        self.parts(ui, snapshot, source, 1);
+                    });
                 });
-            });
+        }
         ScrollArea::vertical()
             .id_salt("part")
             .auto_shrink(false)
             .show(ui, |ui| {
                 // Leaves room for the scroll bar.
                 ui.set_width(ui.available_width() - 14.0);
+                if above {
+                    let columns = (ui.available_width() / 170.0).max(2.0) as usize;
+                    ui.scope(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(4.0, 2.0);
+                        self.parts(ui, snapshot, source, columns);
+                    });
+                    ui.add_space(10.0);
+                }
                 let seconds = source.settings().interval.as_secs_f32() * WINDOW as f32;
                 let page = Page {
                     snapshot,
@@ -101,7 +114,7 @@ impl Performance {
             });
     }
 
-    fn parts(&mut self, ui: &mut Ui, snapshot: &Snapshot, source: &dyn Source) {
+    fn parts(&mut self, ui: &mut Ui, snapshot: &Snapshot, source: &dyn Source, columns: usize) {
         let colors = palette(ui);
         let mut parts = vec![
             (
@@ -149,24 +162,67 @@ impl Performance {
             let name = format!("GPU {index}");
             parts.push((part, name, detail.join("  "), colors.gpu));
         }
-        for (part, name, detail, color) in parts {
-            let open = self.part == part;
-            let size = vec2(ui.available_width() - 10.0, 58.0);
-            let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-            response.widget_info(|| WidgetInfo::selected(Role::Button, true, open, &name));
-            if open || response.hovered() || response.has_focus() {
-                ui.painter().rect_filled(rect, 4.0, colors.hover);
-            }
-            let chart = Rect::from_min_size(rect.min + vec2(9.0, 9.0), vec2(58.0, 40.0));
-            source.with_history(|history| small(ui, chart, history, &part, color));
-            chart::border(ui.painter(), chart, color);
-            let text = Rect::from_min_max(pos2(chart.right() + 10.0, rect.top() + 8.0), rect.max);
-            let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(text));
-            inner.spacing_mut().item_spacing.y = 1.0;
-            inner.add(Label::new(RichText::new(name).size(14.5)).truncate());
-            inner.add(Label::new(RichText::new(detail).small().weak()).truncate());
-            if response.clicked() {
-                self.part = part;
+        let gap = ui.spacing().item_spacing.x;
+        let width = if columns == 1 {
+            ui.available_width() - 10.0
+        } else {
+            (ui.available_width() - gap * (columns - 1) as f32) / columns as f32
+        };
+        // A narrow card has a smaller chart, and wraps its values.
+        let narrow = narrow(ui);
+        let picture = if narrow {
+            vec2(40.0, 40.0)
+        } else {
+            vec2(58.0, 40.0)
+        };
+        for line in parts.chunks(columns) {
+            let mut draw = |ui: &mut Ui| {
+                for (part, name, detail, color) in line {
+                    let open = self.part == *part;
+                    let size = vec2(width, 58.0);
+                    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+                    response.widget_info(|| WidgetInfo::selected(Role::Button, true, open, name));
+                    if open || response.hovered() || response.has_focus() {
+                        ui.painter().rect_filled(rect, 4.0, colors.hover);
+                    }
+                    let chart = Rect::from_min_size(rect.min + vec2(9.0, 9.0), picture);
+                    source.with_history(|history| small(ui, chart, history, part, *color));
+                    chart::border(ui.painter(), chart, *color);
+                    let top = if narrow { 3.0 } else { 8.0 };
+                    let left = chart.right() + if narrow { 7.0 } else { 10.0 };
+                    let text = Rect::from_min_max(pos2(left, rect.top() + top), rect.max);
+                    // In a row of cards, the name stays above the values.
+                    let column = egui::UiBuilder::new()
+                        .max_rect(text)
+                        .layout(Layout::top_down(Align::Min));
+                    let mut inner = ui.new_child(column);
+                    inner.spacing_mut().item_spacing.y = 1.0;
+                    let size = if narrow { 13.0 } else { 14.5 };
+                    inner.add(Label::new(RichText::new(name).size(size)).truncate());
+                    let detail = RichText::new(detail).small().weak();
+                    inner.add(if narrow {
+                        // Two lines are what a card has room for.
+                        let style = inner.style();
+                        let text = WidgetText::from(detail);
+                        let mut text = Arc::unwrap_or_clone(text.into_layout_job(
+                            style,
+                            FontSelection::Default,
+                            Align::Min,
+                        ));
+                        text.wrap.max_rows = 2;
+                        Label::new(text).wrap()
+                    } else {
+                        Label::new(detail).truncate()
+                    });
+                    if response.clicked() {
+                        self.part = part.clone();
+                    }
+                }
+            };
+            if columns == 1 {
+                draw(ui);
+            } else {
+                ui.horizontal(draw);
             }
         }
     }
@@ -581,13 +637,21 @@ impl Page<'_> {
             let used = volume.total - volume.free;
             let share = percent(used, volume.total) / 100.0;
             ui.horizontal(|ui| {
-                ui.label(&volume.mount);
+                if !narrow(ui) {
+                    ui.label(&volume.mount);
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.weak(format!(
                         "{} free of {}",
                         format::bytes(volume.free),
                         format::bytes(volume.total)
                     ));
+                    // A long path gives way to the sizes.
+                    if narrow(ui) {
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            ui.add(Label::new(&*volume.mount).truncate());
+                        });
+                    }
                 });
             });
             let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 5.0), Sense::hover());
@@ -607,12 +671,20 @@ impl Page<'_> {
 
 /// The name of a part, and the name of its hardware at the right.
 fn head(ui: &mut Ui, name: &str, hardware: &str) {
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(name).size(27.0));
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add(Label::new(RichText::new(hardware).size(15.0)).truncate());
+    let hardware = Label::new(RichText::new(hardware).size(15.0));
+    let name = RichText::new(name).size(27.0);
+    if narrow(ui) && ui.available_width() < 500.0 {
+        // The whole name of the hardware, below the name of the part.
+        ui.label(name);
+        ui.add(hardware.wrap());
+    } else {
+        ui.horizontal(|ui| {
+            ui.label(name);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add(hardware.truncate());
+            });
         });
-    });
+    }
     ui.add_space(2.0);
 }
 
@@ -686,13 +758,14 @@ fn small_values(ui: &mut Ui, list: &[(&str, String)]) {
         ui.spacing_mut().item_spacing.y = 3.0;
         for (name, value) in list {
             ui.horizontal(|ui| {
-                let (rect, _) = ui.allocate_exact_size(vec2(LIST_NAME, 17.0), Sense::hover());
+                let width = if narrow(ui) { 110.0 } else { LIST_NAME };
+                let (rect, _) = ui.allocate_exact_size(vec2(width, 17.0), Sense::hover());
                 let position = rect.left_center();
                 let color = ui.visuals().weak_text_color();
                 let font = FontId::proportional(12.5);
                 ui.painter()
                     .text(position, Align2::LEFT_CENTER, name, font, color);
-                ui.label(RichText::new(value).size(12.5));
+                ui.add(Label::new(RichText::new(value).size(12.5)).truncate());
             });
         }
     });

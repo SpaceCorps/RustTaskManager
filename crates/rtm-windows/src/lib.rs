@@ -20,6 +20,7 @@ use windows_sys::Win32::{Foundation::HANDLE, System::Threading::OpenProcess};
 pub struct WindowsBackend {
     processes: process::Processes,
     system: system::System,
+    gpus: rtm_windows_gpu::Gpus,
 }
 
 impl WindowsBackend {
@@ -27,6 +28,7 @@ impl WindowsBackend {
         Ok(Self {
             processes: process::Processes::default(),
             system: system::System::default(),
+            gpus: rtm_windows_gpu::Gpus::default(),
         })
     }
 }
@@ -34,6 +36,7 @@ impl WindowsBackend {
 impl Backend for WindowsBackend {
     fn sample(&mut self, out: &mut RawSnapshot) -> io::Result<()> {
         self.system.sample(out)?;
+        self.gpus.sample(&mut out.gpus);
         self.processes.sample(&mut out.processes)
     }
 

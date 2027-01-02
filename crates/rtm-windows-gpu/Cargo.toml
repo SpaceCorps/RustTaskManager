@@ -1,0 +1,20 @@
+[package]
+name = "rtm-windows-gpu"
+description = "Reads GPUs from the graphics kernel and the performance counters of Windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rtm-model.workspace = true
+windows-sys = { workspace = true, features = [
+    "Wdk_Graphics_Direct3D",
+    "Win32_Foundation",
+    "Win32_System_Performance",
+] }

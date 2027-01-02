@@ -13,6 +13,7 @@ workspace = true
 
 [target.'cfg(windows)'.dependencies]
 rtm-model.workspace = true
+rtm-windows-gpu.workspace = true
 rustc-hash.workspace = true
 windows-link.workspace = true
 windows-sys = { workspace = true, features = [

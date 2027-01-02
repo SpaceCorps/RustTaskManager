@@ -9,7 +9,7 @@ use egui::{
     Align2, CornerRadius, FontId, Frame, Id, Margin, Rect, Response, Role, ScrollArea, Sense,
     Stroke, StrokeKind, TextEdit, TextStyle, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
-use egui_extras::TableRow;
+use egui_extras::{Column, TableRow};
 
 /// The height of the bar with the title and the commands of a page.
 pub const HEADER: f32 = 52.0;
@@ -27,9 +27,28 @@ pub fn dialog_width(ui: &Ui, wanted: f32) -> f32 {
     wanted.min(ui.ctx().content_rect().width() - 56.0)
 }
 
+/// A column that the person can make wider or narrower.
+pub fn adjustable(width: f32, narrowest: f32) -> Column {
+    Column::initial(width)
+        .at_least(narrowest)
+        .clip(true)
+        .resizable(true)
+}
+
+/// The width that a table needs for columns of these widths, where the last one
+/// takes what is left and needs `rest` at least.
+pub fn needed(widths: &[f32], rest: f32) -> f32 {
+    let fixed = &widths[..widths.len().saturating_sub(1)];
+    fixed.iter().sum::<f32>() + rest + 2.0 * PAD * widths.len() as f32
+}
+
 /// A table whose columns need `width` keeps that width where there is less
-/// room, and scrolls sideways in its own area.
-pub fn sideways(ui: &mut Ui, id: &str, width: f32, add: impl FnOnce(&mut Ui)) {
+/// room, and scrolls sideways in its own area. `add` returns what the columns
+/// need now, which is more after the person made one wider.
+pub fn sideways(ui: &mut Ui, id: &str, width: f32, add: impl FnOnce(&mut Ui) -> f32) {
+    let memory = ui.scope_id().with((id, "needed"));
+    let before: f32 = ui.data(|data| data.get_temp(memory)).unwrap_or(0.0);
+    let width = width.max(before);
     // Also where all fits, so that a column keeps its width when the window is
     // resized past that point.
     ScrollArea::horizontal()
@@ -37,7 +56,11 @@ pub fn sideways(ui: &mut Ui, id: &str, width: f32, add: impl FnOnce(&mut Ui)) {
         .auto_shrink(false)
         .show(ui, |ui| {
             ui.set_width(ui.available_width().max(width));
-            add(ui);
+            let needed = add(ui);
+            if (needed - before).abs() > 0.5 {
+                ui.data_mut(|data| data.insert_temp(memory, needed));
+                ui.request_repaint();
+            }
         });
 }
 
@@ -158,13 +181,15 @@ pub fn number(ui: &mut TableRow<'_, '_>, text: Option<&str>, share: Option<f32>)
         } else {
             ui.visuals().weak_text_color()
         };
-        ui.painter().text(
+        let written = ui.painter().text(
             ui.max_rect().right_center(),
             Align2::RIGHT_CENTER,
             text.unwrap_or("–"),
             TextStyle::Body.resolve(ui.style()),
             color,
         );
+        // The table fits a column to the room that its cells take.
+        ui.allocate_space(vec2(written.width(), 0.0));
         if text.is_none() {
             let id = ui.scope_id().with("unknown");
             ui.interact(rect, id, Sense::hover())
@@ -215,15 +240,18 @@ pub fn heading(header: &mut TableRow<'_, '_>, heading: &Heading<'_>) -> bool {
             FontId::proportional(12.5),
             weak,
         );
+        let mut written = label.width();
         if let Some(total) = &heading.total {
-            ui.painter().text(
+            let total = ui.painter().text(
                 pos2(x, label.top() - 1.0),
                 align,
                 total,
                 FontId::proportional(17.0),
                 ui.visuals().text_color(),
             );
+            written = written.max(total.width());
         }
+        ui.allocate_space(vec2(written, 0.0));
         if let Some(down) = heading.sorted {
             let direction = if down { Vec2::DOWN } else { Vec2::UP };
             let center = pos2(rect.center().x, rect.top() + 6.0);

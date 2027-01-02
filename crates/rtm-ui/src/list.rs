@@ -5,7 +5,9 @@ use crate::{
     glyph::{chevron, program},
     icons::Icons,
     theme::palette,
-    widgets::{Heading, PAD, cell, heading, narrow, number, sideways, underline},
+    widgets::{
+        Heading, PAD, adjustable, cell, heading, narrow, needed, number, sideways, underline,
+    },
 };
 use egui::{
     self, Align, Image, Key, Label, Modifiers, RichText, Sense, TextWrapMode, Ui, Vec2, vec2,
@@ -68,7 +70,7 @@ fn shown(name: &'static str, key: Option<SortKey>, right: bool, column: Column) 
         key,
         right,
         column,
-        resizable: false,
+        resizable: true,
     }
 }
 
@@ -226,24 +228,19 @@ impl List {
             Kind::Users => "User",
             Kind::Details => "Name",
         };
-        let wide = |name, key, width: f32| Shown {
-            resizable: true,
+        let wide = |name, key, width| shown(name, Some(key), false, adjustable(width, 80.0));
+        // The smallest width still shows that there is a column to pull open.
+        let fixed = |width| adjustable(width, 40.0);
+        // It takes what the other columns leave.
+        let command = Shown {
+            resizable: false,
             ..shown(
-                name,
-                Some(key),
+                "Command line",
+                None,
                 false,
-                Column::initial(width)
-                    .at_least(80.0)
-                    .clip(true)
-                    .resizable(true),
+                Column::remainder().at_least(80.0).clip(true),
             )
         };
-        let command = shown(
-            "Command line",
-            None,
-            false,
-            Column::remainder().at_least(80.0).clip(true),
-        );
         // The first keys sort a list of users by their names.
         let name_key = if self.kind == Kind::Users {
             SortKey::User
@@ -253,14 +250,14 @@ impl List {
         if self.kind == Kind::Details {
             vec![
                 wide(name, name_key, if narrow { 140.0 } else { 200.0 }),
-                shown("PID", Some(SortKey::Pid), true, Column::exact(56.0)),
-                shown("Status", None, false, Column::exact(92.0)),
+                shown("PID", Some(SortKey::Pid), true, fixed(56.0)),
+                shown("Status", None, false, fixed(92.0)),
                 wide("User name", SortKey::User, 96.0),
-                shown("CPU", Some(SortKey::Cpu), true, Column::exact(52.0)),
-                shown("Memory", Some(SortKey::Memory), true, Column::exact(74.0)),
-                shown("Read", Some(SortKey::Io), true, Column::exact(76.0)),
-                shown("Write", Some(SortKey::Io), true, Column::exact(76.0)),
-                shown("Threads", Some(SortKey::Threads), true, Column::exact(54.0)),
+                shown("CPU", Some(SortKey::Cpu), true, fixed(52.0)),
+                shown("Memory", Some(SortKey::Memory), true, fixed(74.0)),
+                shown("Read", Some(SortKey::Io), true, fixed(76.0)),
+                shown("Write", Some(SortKey::Io), true, fixed(76.0)),
+                shown("Threads", Some(SortKey::Threads), true, fixed(54.0)),
                 command,
             ]
         } else {
@@ -270,25 +267,25 @@ impl List {
                     "Status",
                     None,
                     false,
-                    Column::exact(if narrow { 72.0 } else { 110.0 }),
+                    fixed(if narrow { 72.0 } else { 110.0 }),
                 ),
                 shown(
                     "CPU",
                     Some(SortKey::Cpu),
                     true,
-                    Column::exact(if narrow { 52.0 } else { 92.0 }),
+                    fixed(if narrow { 52.0 } else { 92.0 }),
                 ),
                 shown(
                     "Memory",
                     Some(SortKey::Memory),
                     true,
-                    Column::exact(if narrow { 80.0 } else { 100.0 }),
+                    fixed(if narrow { 80.0 } else { 100.0 }),
                 ),
                 shown(
                     "Disk",
                     Some(SortKey::Io),
                     true,
-                    Column::exact(if narrow { 90.0 } else { 104.0 }),
+                    fixed(if narrow { 90.0 } else { 104.0 }),
                 ),
                 command,
             ]
@@ -333,6 +330,7 @@ impl List {
             if let Some(row) = reveal {
                 table = table.scroll_to_row(row, None);
             }
+            let mut widths = 0.0;
             table
                 .header(height, |mut header| {
                     for column in &columns {
@@ -360,6 +358,7 @@ impl List {
                     }
                 })
                 .body(|body| {
+                    widths = needed(body.widths(), 80.0);
                     body.rows(row_height, self.rows.len(), |mut ui| {
                         let row = self.rows[ui.index()];
                         let process = &snapshot.processes[row.index];
@@ -397,6 +396,7 @@ impl List {
                         });
                     });
                 });
+            widths
         });
         if let Some(key) = toggle {
             self.toggle(key);
@@ -509,7 +509,7 @@ fn name(
 }
 
 fn heat_cells(ui: &mut TableRow<'_, '_>, process: &Process, row: &Row, whole: Memory) {
-    cell(ui, false, |ui| {
+    cell(ui, true, |ui| {
         // Being idle or running is normal, and not worth a word here.
         if !row.group && matches!(process.state, ProcessState::Stopped | ProcessState::Zombie) {
             ui.weak(process.state.label());
@@ -536,7 +536,7 @@ fn heat_cells(ui: &mut TableRow<'_, '_>, process: &Process, row: &Row, whole: Me
 
 fn detail_cells(ui: &mut TableRow<'_, '_>, process: &Process) {
     number(ui, Some(&process.key.pid.to_string()), None);
-    cell(ui, false, |ui| {
+    cell(ui, true, |ui| {
         ui.label(process.state.label());
     });
     cell(ui, true, |ui| {

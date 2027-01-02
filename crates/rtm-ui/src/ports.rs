@@ -2,7 +2,9 @@
 
 use crate::{
     theme::palette,
-    widgets::{Heading, PAD, cell, heading, narrow, number, sideways, underline},
+    widgets::{
+        Heading, PAD, adjustable, cell, heading, narrow, needed, number, sideways, underline,
+    },
 };
 use egui::{Align, Label, Layout, Ui, Vec2, vec2};
 use egui_extras::{Column, TableBuilder};
@@ -93,17 +95,18 @@ impl Ports {
         };
         sideways(ui, id, width, |ui| {
             underline(ui, ui.cursor().top() + height);
+            let mut widths = 0.0;
             TableBuilder::new(ui)
                 .cell_margin(vec2(PAD, 0.0))
                 .auto_shrink(false)
                 .id_salt(id)
                 .striped(false)
                 .cell_layout(Layout::left_to_right(Align::Center))
-                .column(Column::exact(port))
-                .column(Column::exact(port))
-                .column(Column::initial(address).clip(true).resizable(true))
-                .column(Column::initial(address).clip(true).resizable(true))
-                .column(Column::exact(state))
+                .column(adjustable(port, 40.0))
+                .column(adjustable(port, 40.0))
+                .column(adjustable(address, 40.0))
+                .column(adjustable(address, 40.0))
+                .column(adjustable(state, 40.0))
                 .column(Column::remainder().clip(true))
                 .header(height, |mut header| {
                     for name in [
@@ -122,32 +125,33 @@ impl Ports {
                                 right: name == "Port",
                                 sorted: (name == "Port").then_some(false),
                                 sortable: false,
-                                resizable: matches!(name, "Address" | "Connected to"),
+                                resizable: name != "Process",
                             },
                         );
                     }
                 })
                 .body(|body| {
+                    widths = needed(body.widths(), 120.0);
                     body.rows(row_height, shown.len(), |mut ui| {
                         let connection = shown[ui.index()];
                         let address = connection.local.ip();
                         number(&mut ui, Some(&connection.local.port().to_string()), None);
-                        cell(&mut ui, false, |ui| {
+                        cell(&mut ui, true, |ui| {
                             ui.weak(connection.protocol.label());
                         });
-                        cell(&mut ui, false, |ui| {
+                        cell(&mut ui, true, |ui| {
                             let text = address.to_string();
                             let response = ui.add(Label::new(text).truncate());
                             if address.is_unspecified() {
                                 response.on_hover_text("Every address of this computer");
                             }
                         });
-                        cell(&mut ui, false, |ui| {
+                        cell(&mut ui, true, |ui| {
                             if let Some(remote) = connection.remote {
                                 ui.add(Label::new(remote.to_string()).truncate());
                             }
                         });
-                        cell(&mut ui, false, |ui| {
+                        cell(&mut ui, true, |ui| {
                             ui.weak(connection.state);
                         });
                         ui.col(|ui| match (owner(connection), connection.pid) {
@@ -167,6 +171,7 @@ impl Ports {
                         });
                     });
                 });
+            widths
         });
         wanted
     }

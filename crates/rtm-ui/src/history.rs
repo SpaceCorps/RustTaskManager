@@ -5,7 +5,9 @@ use crate::{
     glyph::program,
     icons::Icons,
     theme::palette,
-    widgets::{Heading, PAD, cell, heading, narrow, number, sideways, title, underline},
+    widgets::{
+        Heading, PAD, adjustable, cell, heading, narrow, needed, number, sideways, title, underline,
+    },
 };
 use egui::{self, Align, Image, Label, RichText, Sense, Stroke, Ui, Vec2, vec2};
 use egui_extras::{Column, TableBuilder};
@@ -205,17 +207,18 @@ fn table(ui: &mut Ui, snapshot: &Snapshot, shown: &Pinned, icons: &mut dyn Icons
     };
     sideways(ui, "history", width, |ui| {
         underline(ui, ui.cursor().top() + height);
+        let mut widths = 0.0;
         TableBuilder::new(ui)
             .id_salt("history")
             .striped(false)
             .cell_margin(vec2(PAD, 0.0))
             .auto_shrink(false)
             .cell_layout(egui::Layout::left_to_right(Align::Center))
-            .column(Column::exact(name))
-            .column(Column::exact(80.0))
-            .column(Column::exact(92.0))
-            .column(Column::exact(100.0))
-            .column(Column::exact(110.0))
+            .column(adjustable(name, 80.0))
+            .column(adjustable(80.0, 40.0))
+            .column(adjustable(92.0, 40.0))
+            .column(adjustable(100.0, 40.0))
+            .column(adjustable(110.0, 40.0))
             .column(Column::remainder().clip(true))
             .header(height, |mut header| {
                 for name in ["Name", "PID", "CPU", "Memory", "Now", "Command line"] {
@@ -227,16 +230,17 @@ fn table(ui: &mut Ui, snapshot: &Snapshot, shown: &Pinned, icons: &mut dyn Icons
                             right: matches!(name, "PID" | "CPU" | "Memory"),
                             sorted: None,
                             sortable: false,
-                            resizable: false,
+                            resizable: name != "Command line",
                         },
                     );
                 }
             })
             .body(|body| {
+                widths = needed(body.widths(), 80.0);
                 let top = &shown.moment.top;
                 body.rows(row_height, top.len(), |mut ui| {
                     let usage = &top[ui.index()];
-                    cell(&mut ui, false, |ui| {
+                    cell(&mut ui, true, |ui| {
                         let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
                         if let Some(texture) = icons.get(&usage.text.path) {
                             Image::from_texture(texture).paint_at(ui, rect);
@@ -254,7 +258,7 @@ fn table(ui: &mut Ui, snapshot: &Snapshot, shown: &Pinned, icons: &mut dyn Icons
                     let share = usage.memory as f32 / snapshot.memory.total.max(1) as f32;
                     let memory = format::bytes(usage.memory);
                     number(&mut ui, Some(&memory), Some((share * 3.0).sqrt()));
-                    cell(&mut ui, false, |ui| {
+                    cell(&mut ui, true, |ui| {
                         let running = snapshot.find(usage.key).is_some();
                         ui.weak(if running { "Still running" } else { "Exited" });
                     });
@@ -263,6 +267,7 @@ fn table(ui: &mut Ui, snapshot: &Snapshot, shown: &Pinned, icons: &mut dyn Icons
                     });
                 });
             });
+        widths
     });
 }
 

@@ -183,7 +183,7 @@ impl Performance {
                     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
                     response.widget_info(|| WidgetInfo::selected(Role::Button, true, open, name));
                     if open || response.hovered() || response.has_focus() {
-                        ui.painter().rect_filled(rect, 4.0, colors.hover);
+                        ui.painter().rect_filled(rect, colors.control, colors.hover);
                     }
                     let chart = Rect::from_min_size(rect.min + vec2(9.0, 9.0), picture);
                     source.with_history(|history| small(ui, chart, history, part, *color));

@@ -13,8 +13,6 @@ use egui_extras::TableRow;
 
 /// The height of the bar with the title and the commands of a page.
 pub const HEADER: f32 = 52.0;
-/// The height of a row in a list.
-pub const ROW: f32 = 25.0;
 /// Free space on both sides of a cell.
 pub const PAD: f32 = 9.0;
 
@@ -62,7 +60,8 @@ pub fn command(ui: &mut Ui, glyph: Glyph, name: &str, enabled: bool, wide: bool)
     let (rect, response) = ui.allocate_exact_size(vec2(width, 32.0), sense);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
     if enabled && (response.hovered() || response.has_focus()) {
-        ui.painter().rect_filled(rect, 4.0, palette(ui).hover);
+        let colors = palette(ui);
+        ui.painter().rect_filled(rect, colors.control, colors.hover);
     }
     let symbol = Rect::from_min_size(rect.min, vec2(36.0, 32.0));
     glyph.draw(ui.painter(), symbol, 17.0, color);
@@ -88,8 +87,13 @@ pub fn field(ui: &mut Ui, id: Id, text: &mut String, hint: &str, width: f32) -> 
     let (rect, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
     let colors = palette(ui);
     let stroke = Stroke::new(1.0, colors.line);
-    ui.painter()
-        .rect(rect, 4.0, colors.field, stroke, StrokeKind::Inside);
+    ui.painter().rect(
+        rect,
+        colors.control,
+        colors.field,
+        stroke,
+        StrokeKind::Inside,
+    );
     let left = if search { 36.0 } else { 10.0 };
     if search {
         let symbol = Rect::from_min_size(rect.min, vec2(36.0, 32.0));
@@ -109,7 +113,7 @@ pub fn field(ui: &mut Ui, id: Id, text: &mut String, hint: &str, width: f32) -> 
         (1.0, ui.visuals().weak_text_color())
     };
     ui.painter().hline(
-        rect.x_range().shrink(3.0),
+        rect.x_range().shrink(f32::from(colors.control).max(3.0)),
         rect.bottom() - width / 2.0,
         Stroke::new(width, color),
     );
@@ -244,7 +248,7 @@ pub fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     Frame::NONE
         .fill(colors.frame)
         .stroke(Stroke::new(1.0, colors.line))
-        .corner_radius(CornerRadius::same(6))
+        .corner_radius(CornerRadius::same(colors.card))
         .inner_margin(Margin::symmetric(16, 12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());

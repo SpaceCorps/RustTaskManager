@@ -4,9 +4,7 @@
 
 A native task manager for Windows, macOS and Linux. It shows what your computer does now, and what was running at any moment in the last hour. One desktop app, one command line tool, no web view, no telemetry.
 
-![The process list, with columns shaded by use](docs/processes.png)
-
-![The performance page, with a chart for each logical processor](docs/performance.png)
+![Selecting a CPU spike in History to inspect the processes running at that moment](docs/cpu.gif)
 
 ## Features
 

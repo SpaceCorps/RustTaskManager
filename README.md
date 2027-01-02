@@ -18,7 +18,7 @@ A native task manager for Windows, macOS and Linux. It shows what your computer 
 - **Users and Details.** What each user runs, and a flat list with PID, status, reads, writes and threads.
 - **Control.** End, suspend, resume or reprioritize a process, an app or a whole branch of the tree. Processes that the system needs are protected.
 - **Run new task**, on Windows also as administrator.
-- **Light and dark**, following the system.
+- **Appearance.** In Settings, choose a theme, follow the system or use light or dark mode, and customize the accent color, row density and corners. Changes apply immediately and are saved locally.
 - **Command line.** `rtm` has the same data as a live view, as tables and as JSON.
 
 Not there yet: GPUs on macOS, GPU power and clock on Windows, NVIDIA and Intel GPU values on Linux, network use of each process, startup programs, services and CPU temperatures.

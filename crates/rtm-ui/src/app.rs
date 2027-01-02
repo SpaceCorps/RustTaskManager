@@ -9,7 +9,7 @@ use crate::{
     ports::Ports,
     settings,
     start::Start,
-    theme::palette,
+    theme::{Appearance, palette},
     widgets::{HEADER, command, divider, field, narrow},
 };
 use egui::{
@@ -106,7 +106,7 @@ pub struct App {
     actions: Actions,
     start: Start,
     icons: Box<dyn Icons>,
-    context: egui::Context,
+    appearance: Appearance,
 }
 
 impl App {
@@ -118,7 +118,9 @@ impl App {
         icons: Box<dyn Icons>,
         saved: &dyn Fn(&str) -> Option<String>,
     ) -> Self {
-        settings::load(saved, context, &*source);
+        settings::load(saved, &*source);
+        let appearance = Appearance::load(saved);
+        appearance.apply(context);
         let names = saved("names").as_deref() == Some("true");
         Self {
             page: Page::Processes,
@@ -134,7 +136,7 @@ impl App {
             actions: Actions::default(),
             start: Start::default(),
             icons,
-            context: context.clone(),
+            appearance,
         }
     }
 
@@ -146,7 +148,8 @@ impl App {
 
     /// Hands what should be kept until the next start to `keep`.
     pub fn save(&self, keep: &mut dyn FnMut(&str, String)) {
-        settings::save(keep, &self.context, &*self.source);
+        self.appearance.save(keep);
+        settings::save(keep, &*self.source);
         keep("names", self.names.to_string());
     }
 
@@ -182,7 +185,7 @@ impl App {
             // The page is a sheet with one round corner, which lies on the frame.
             let sheet = ui.max_rect();
             let corner = CornerRadius {
-                nw: 8,
+                nw: colors.card,
                 ..CornerRadius::ZERO
             };
             let line = Stroke::new(1.0, colors.line);
@@ -512,7 +515,7 @@ impl App {
                     .ports
                     .show(ui, self.search.trim(), snapshot, &*self.source);
             }
-            Page::Settings => settings::show(ui, &*self.source, about),
+            Page::Settings => settings::show(ui, &mut self.appearance, &*self.source, about),
         }
         if let Some(key) = wanted {
             self.open(Page::Details);
@@ -528,13 +531,17 @@ fn entry(ui: &mut Ui, glyph: Glyph, name: &str, open: bool, names: bool) -> egui
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, open, name));
     let colors = palette(ui);
     if open || response.hovered() || response.has_focus() {
-        ui.painter().rect_filled(rect, 4.0, colors.hover);
+        ui.painter().rect_filled(rect, colors.control, colors.hover);
     }
     if open {
         let bar = Rect::from_center_size(pos2(rect.left() + 1.5, rect.center().y), vec2(3.0, 16.0));
         ui.painter().rect_filled(bar, 1.5, colors.accent);
     }
-    let color = ui.visuals().text_color();
+    let color = if open {
+        colors.accent
+    } else {
+        ui.visuals().text_color()
+    };
     let symbol = Rect::from_min_size(rect.min, vec2(40.0, 36.0));
     glyph.draw(ui.painter(), symbol, 18.0, color);
     if names {

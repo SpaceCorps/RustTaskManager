@@ -3,7 +3,7 @@
 use crate::{
     theme::palette,
     widgets::{
-        Heading, PAD, ROW, adjustable, cell, heading, narrow, needed, number, sideways, underline,
+        Heading, PAD, adjustable, cell, heading, narrow, needed, number, sideways, underline,
     },
 };
 use egui::{Align, Label, Layout, Ui, Vec2, vec2};
@@ -84,6 +84,7 @@ impl Ports {
             });
             return None;
         }
+        let row_height = palette(ui).row;
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let height = 34.0;
         // The narrow columns keep their own widths.
@@ -131,7 +132,7 @@ impl Ports {
                 })
                 .body(|body| {
                     widths = needed(body.widths(), 120.0);
-                    body.rows(ROW, shown.len(), |mut ui| {
+                    body.rows(row_height, shown.len(), |mut ui| {
                         let connection = shown[ui.index()];
                         let address = connection.local.ip();
                         number(&mut ui, Some(&connection.local.port().to_string()), None);

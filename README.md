@@ -10,7 +10,7 @@ A native task manager for Windows, macOS and Linux. It shows what your computer 
 
 ## Features
 
-- **Processes** grouped by app or as a tree, with icons, status, CPU, memory, disk use and command line. The shade of a cell shows what is busy.
+- **Processes** grouped by app or as a tree, with icons, status, CPU, memory, disk use and command line. Drag a column edge to resize it, or double-click it to fit the text. The shade of a cell shows what is busy.
 - **Performance** pages with a chart for the CPU, every logical processor, memory, each disk and each network adapter.
 - **GPUs, on Windows and Linux.** A page for each GPU with use, dedicated and shared memory, temperature and driver. On Linux also power, clock, PCIe link and VBIOS, where the values are those of the AMD driver; other cards are listed with what their driver tells.
 - **History.** Click a moment in the last hour to see the busiest and largest processes at that moment.

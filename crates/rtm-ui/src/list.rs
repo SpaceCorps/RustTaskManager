@@ -5,7 +5,7 @@ use crate::{
     glyph::{chevron, program},
     icons::Icons,
     theme::palette,
-    widgets::{Heading, PAD, ROW, cell, heading, narrow, number, sideways, underline},
+    widgets::{Heading, PAD, cell, heading, narrow, number, sideways, underline},
 };
 use egui::{
     self, Align, Image, Key, Label, Modifiers, RichText, Sense, TextWrapMode, Ui, Vec2, vec2,
@@ -303,6 +303,7 @@ impl List {
             .and_then(|selected| self.rows.iter().position(|row| is(snapshot, row, selected)));
         let details = self.kind == Kind::Details;
         let height = if details { 34.0 } else { 56.0 };
+        let row_height = palette(ui).row;
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let narrow = narrow(ui);
         let columns = self.columns(narrow);
@@ -359,7 +360,7 @@ impl List {
                     }
                 })
                 .body(|body| {
-                    body.rows(ROW, self.rows.len(), |mut ui| {
+                    body.rows(row_height, self.rows.len(), |mut ui| {
                         let row = self.rows[ui.index()];
                         let process = &snapshot.processes[row.index];
                         let this = selection(snapshot, &row);
@@ -476,7 +477,8 @@ fn name(
     cell(ui, true, |ui| {
         ui.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
         ui.add_space(f32::from(row.depth.min(12)) * 18.0);
-        let (rect, response) = ui.allocate_exact_size(vec2(20.0, ROW), Sense::click());
+        let (rect, response) =
+            ui.allocate_exact_size(vec2(20.0, ui.max_rect().height()), Sense::click());
         if let Some(open) = row.open {
             let direction = if open { Vec2::DOWN } else { Vec2::RIGHT };
             let color = ui.visuals().text_color();

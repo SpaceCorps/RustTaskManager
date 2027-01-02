@@ -46,7 +46,8 @@ impl eframe::App for Desktop {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        self.title_bar.update(frame, ui.visuals().dark_mode);
+        self.title_bar
+            .update(frame, ui.visuals().dark_mode, theme::palette(ui).frame);
         let minimized = ui.input(|input| input.viewport().minimized == Some(true));
         self.hidden.store(minimized, Ordering::Relaxed);
         #[cfg(all(windows, not(feature = "store")))]

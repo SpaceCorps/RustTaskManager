@@ -1,25 +1,24 @@
 //! Gives the title bar of Windows 11 the color of the app.
 
 use eframe::Frame;
-use rtm_ui::theme;
+use eframe::egui::Color32;
 
 #[derive(Default)]
 pub struct TitleBar {
-    /// Whether the bar is dark now. `None` before the first frame.
-    dark: Option<bool>,
+    current: Option<(bool, Color32)>,
 }
 
 impl TitleBar {
-    pub fn update(&mut self, frame: &Frame, dark: bool) {
-        if self.dark != Some(dark) {
-            self.dark = Some(dark);
-            paint(frame, dark);
+    pub fn update(&mut self, frame: &Frame, dark: bool, color: Color32) {
+        if self.current != Some((dark, color)) {
+            self.current = Some((dark, color));
+            paint(frame, dark, color);
         }
     }
 }
 
 #[cfg(windows)]
-fn paint(frame: &Frame, dark: bool) {
+fn paint(frame: &Frame, dark: bool, color: Color32) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::Graphics::Dwm::{
         DWMWA_CAPTION_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
@@ -31,7 +30,7 @@ fn paint(frame: &Frame, dark: bool) {
     let RawWindowHandle::Win32(handle) = handle.as_raw() else {
         return;
     };
-    let [red, green, blue, _] = theme::of(dark).frame.to_array();
+    let [red, green, blue, _] = color.to_array();
     let color = u32::from_le_bytes([red, green, blue, 0]);
     for (attribute, value) in [
         (DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark)),
@@ -51,6 +50,4 @@ fn paint(frame: &Frame, dark: bool) {
 }
 
 #[cfg(not(windows))]
-fn paint(_: &Frame, dark: bool) {
-    let _ = theme::of(dark);
-}
+fn paint(_: &Frame, _: bool, _: Color32) {}

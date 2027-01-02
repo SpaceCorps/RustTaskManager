@@ -5,7 +5,7 @@ use crate::{
     glyph::program,
     icons::Icons,
     theme::palette,
-    widgets::{Heading, PAD, ROW, cell, heading, narrow, number, sideways, title, underline},
+    widgets::{Heading, PAD, cell, heading, narrow, number, sideways, title, underline},
 };
 use egui::{self, Align, Image, Label, RichText, Sense, Stroke, Ui, Vec2, vec2};
 use egui_extras::{Column, TableBuilder};
@@ -195,6 +195,7 @@ impl Timeline {
 
 /// The busiest and the largest processes of a moment.
 fn table(ui: &mut Ui, snapshot: &Snapshot, shown: &Pinned, icons: &mut dyn Icons) {
+    let row_height = palette(ui).row;
     ui.spacing_mut().item_spacing = Vec2::ZERO;
     let height = 30.0;
     let (name, width) = if narrow(ui) {
@@ -233,7 +234,7 @@ fn table(ui: &mut Ui, snapshot: &Snapshot, shown: &Pinned, icons: &mut dyn Icons
             })
             .body(|body| {
                 let top = &shown.moment.top;
-                body.rows(ROW, top.len(), |mut ui| {
+                body.rows(row_height, top.len(), |mut ui| {
                     let usage = &top[ui.index()];
                     cell(&mut ui, false, |ui| {
                         let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());

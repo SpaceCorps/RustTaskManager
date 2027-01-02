@@ -16,6 +16,7 @@ rtm-simd = { path = "crates/rtm-simd" }
 rtm-linux = { path = "crates/rtm-linux" }
 rtm-sysfs-gpu = { path = "crates/rtm-sysfs-gpu" }
 rtm-windows = { path = "crates/rtm-windows" }
+rtm-windows-gpu = { path = "crates/rtm-windows-gpu" }
 rtm-macos = { path = "crates/rtm-macos" }
 rtm-platform = { path = "crates/rtm-platform" }
 rtm-engine = { path = "crates/rtm-engine" }
